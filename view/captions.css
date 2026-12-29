@@ -1,0 +1,104 @@
+/* Captions: small pictures of the person's own video. The panel measures itself, so it works narrow, wide and on either side. */
+.cap { container-type: inline-size; display: flex; flex-direction: column; gap: calc(20px * var(--d)); min-width: 0; }
+.cap-block { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.cap-block h3 { margin: 0; color: var(--text); font-size: var(--fs-3); font-weight: 600; }
+.cap > * { flex: none; }
+.cap-block textarea { flex: none; box-sizing: border-box; width: 100%; margin: 0; font-size: var(--fs-4); line-height: 1.4; resize: vertical; field-sizing: content; min-height: calc(1.4em + 20px); max-height: calc(7em + 20px); }     /* the words come first: always one full line, and it grows with them */
+
+.cap-places, .cap-looks { display: grid; gap: 10px 8px; align-items: start; }
+.cap-places { grid-template-columns: repeat(3, minmax(0, 104px)); }
+.cap-places.wide { grid-template-columns: repeat(2, minmax(0, 190px)); }
+.cap-looks { grid-template-columns: repeat(2, minmax(0, 190px)); }
+@container (min-width: 420px) { .cap-places { grid-template-columns: repeat(6, minmax(0, 104px)); } .cap-places.wide { grid-template-columns: repeat(4, minmax(0, 190px)); } .cap-looks { grid-template-columns: repeat(3, minmax(0, 190px)); } }
+@container (min-width: 620px) { .cap-looks { grid-template-columns: repeat(5, minmax(0, 190px)); } }
+/* The three that pop up: in a narrow panel one under the other and large, so the letters can be judged. */
+.cap-looks.pops { grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 420px) { .cap-looks.pops { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.cap-choice { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; color: var(--muted); font-size: var(--fs-1); line-height: 1.25; text-align: center; cursor: pointer; }
+.cap-pic, .cap-drag i { display: block; width: 100%; border-radius: var(--r2); box-shadow: 0 0 0 1px var(--line2); transition: box-shadow var(--move); }
+.cap-choice:hover { color: var(--text); }
+.cap-choice:hover .cap-pic, .cap-drag:hover i { box-shadow: 0 0 0 2px var(--dim); }
+.cap-choice.on { color: var(--text); font-weight: 600; }
+.cap-choice.on .cap-pic { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+.cap-choice:focus-visible { outline: none; }
+.cap-choice:focus-visible .cap-pic, .cap-choice:focus-visible i { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--text); }
+.cap-drag i { display: grid; place-items: center; border: 1px dashed var(--line2); box-shadow: none; color: var(--muted); }
+
+.cap-size { display: flex; align-items: baseline; gap: 12px; max-width: 420px; }
+.cap-size input { flex: 1; min-width: 0; align-self: center; }
+.cap-size i { flex: none; color: var(--muted); font-size: var(--fs-2); font-style: normal; font-weight: 700; }
+.cap-size i.big { font-size: var(--fs-7); line-height: 1; color: var(--text); }
+.cap-all { display: flex; align-items: center; gap: 9px; color: var(--text); cursor: pointer; }
+.cap-all input { flex: none; }
+.cap-more summary { width: fit-content; color: var(--muted); cursor: pointer; }
+.cap-more summary:hover { color: var(--text); }
+.cap-more[open] summary { margin-bottom: 10px; }
+.cap-more { display: block; }
+.edit:has(.rail-btn[data-tool="captions"][aria-pressed="true"]) .panel .cap-member > .cap-block:nth-child(2) { display: none; }
+.panel .row:has(select[aria-label="Words come"]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.panel .row select[aria-label="Words come"] { width: 100%; }
+.cap-more > * + * { margin-top: 8px; }
+
+/* On the picture, only while a caption is dragged. */
+.cap-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed #fff; filter: drop-shadow(0 0 1px #000); }
+.cap-line span, .cap-covers span { position: absolute; padding: 3px 8px; border-radius: var(--r1); background: #101216e6; color: #fff; font-size: var(--fs-1); white-space: nowrap; }
+.cap-line span { left: 6px; bottom: 5px; }
+.cap-covers { position: absolute; border: 2px solid var(--bad); background: color-mix(in srgb, var(--bad) 18%, transparent); }
+.cap-covers span { left: 50%; top: 6px; transform: translateX(-50%); }
+
+/* Captions from the voice. */
+.cap-voice, .cap-listens { display: flex; flex-direction: column; gap: 9px; }
+.cap-voice p, .cap-listens p { margin: 0; }
+.cap-hear { white-space: normal; line-height: 1.25; }
+.cap-said { color: var(--text); }
+.cap-listens { padding: 13px; border: 1px solid var(--line2); border-radius: var(--r3); background: var(--panel2); }
+.cap-listens p[role=status] { display: flex; justify-content: space-between; gap: 10px; color: var(--text); }
+.cap-listens b { font-variant-numeric: tabular-nums; }
+
+/* The words as one text. A word is a button that looks like a word. */
+.cap-text { display: flex; flex-direction: column; gap: 12px; max-height: min(46vh, 420px); padding: 12px; overflow: hidden auto; border: 1px solid var(--line); border-radius: var(--r3); background: var(--field); }
+.cap-say { display: grid; gap: 2px; }
+.cap-say time { color: var(--dim); font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
+.cap-say p { margin: 0 -3px; font-size: var(--fs-4); line-height: 1.6; overflow-wrap: anywhere; }
+.cap-word { display: inline; margin: 0; padding: 1px 3px; border: 0; border-radius: var(--r1); background: none; color: var(--text); font: inherit; text-align: left; cursor: text; }
+.cap-word:hover { background: var(--panel3); }
+.cap-word.now { background: var(--accent-soft); color: var(--accent-ink); }
+.cap-transcript { min-width: 0; }
+.cap-word[aria-pressed=true] { background: var(--accent-soft); color: var(--accent-ink); outline: 1px solid var(--accent); }
+.cap-timing { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 5px; margin: 5px 0 8px; padding: 6px; border-radius: var(--r2); background: var(--panel2); font-size: var(--fs-2); scroll-margin: 32px 0 8px; }
+.cap-timing .btn { padding: 0 4px; min-width: 0; touch-action: none; user-select: none; }
+.cap-timing .cap-type { grid-column: span 2; box-sizing: border-box; max-width: none; width: 100%; height: var(--control); font-size: var(--fs-3); }
+.cap-timing output { text-align: center; font-variant-numeric: tabular-nums; }
+.cap-word:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.cap-type { display: inline-block; box-sizing: content-box; max-width: 90%; min-height: 0; height: 1.4em; margin: 0; padding: 0 3px; border: 1px solid var(--accent); border-radius: var(--r1); background: var(--panel); color: var(--text); font: inherit; outline: none; }
+/* The first screen after a video is opened: three ways to start. */
+.first-panel { display: flex; flex-direction: column; gap: 10px; }
+.first-panel h2, .first h2 { margin: 0; }
+.first-panel h2 { font-size: var(--fs-4); }
+.dialog.first { width: min(860px, 94vw); max-height: 94vh; overflow: auto; }
+.dialog.first[open] { display: flex; flex-direction: column; gap: 18px; padding: clamp(16px, 3vw, 28px); }
+.first header { display: grid; gap: 4px; }
+.first header p { margin: 0; font-size: var(--fs-3); }
+.first h2 { font-size: var(--fs-6); }
+.first-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 2.4vw, 24px); }
+.first-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-2); line-height: 1.4; text-align: left; cursor: pointer; }
+.first-card .cap-pic { width: auto; max-width: 100%; max-height: 54vh; margin: 0 auto 8px; border-radius: var(--r4); }
+.first-card b { color: var(--text); font-size: var(--fs-4); font-weight: 600; }
+.first-card:hover .cap-pic { box-shadow: 0 0 0 3px var(--accent); }
+.first-card:focus { outline: none; }
+.first-card:focus-visible .cap-pic { box-shadow: 0 0 0 2px var(--panel), 0 0 0 5px var(--accent); }
+.first footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.first-work { display: grid; grid-template-columns: minmax(0, 210px) minmax(0, 1fr); gap: clamp(16px, 4vw, 40px); align-items: center; }
+.first-work .cap-pic { border-radius: var(--r4); }
+.first-work > div { display: grid; gap: 16px; }
+.first-work ol { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.first-work li { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: var(--fs-4); }
+.first-work li.past { color: var(--muted); }
+.first-work li.next { color: var(--text); font-weight: 600; }
+.first-work .n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line2); border-radius: var(--round); font-size: var(--fs-1); font-weight: 600; }
+.first-work .next .n { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
+.first-work .past .n { border-color: transparent; background: var(--ok-soft); color: var(--ok); }
+.first-work li i { margin-left: auto; font-style: normal; font-variant-numeric: tabular-nums; }
+.first-work p { min-height: 1.4em; margin: 0; }
+@media (max-width: 560px) { .first h2 { font-size: var(--fs-5); } .first-card { font-size: var(--fs-1); } .first-card b { font-size: var(--fs-3); } .first-work { grid-template-columns: minmax(0, 104px) minmax(0, 1fr); align-items: start; } .first-work li { font-size: var(--fs-3); } .first footer .btn { flex: 1; } }

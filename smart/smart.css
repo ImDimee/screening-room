@@ -1,0 +1,5 @@
+.smart-tools, .smart-tools .group, .smart-tools label { display: grid; gap: 8px; min-width: 0; }
+.smart-tools { gap: 16px; overflow-wrap: anywhere; }
+.smart-tools input, .smart-tools select, .smart-tools button { min-width: 0; max-width: 100%; width: 100%; box-sizing: border-box; }
+.smart-tools textarea { width: 100%; min-width: 0; box-sizing: border-box; resize: vertical; }
+.smart-tools [hidden] { display: none; }

@@ -1,0 +1,74 @@
+/* The last style file: where the parts of the editing page stand (web/settings/layout.js puts class "placed" on it). */
+.edit.placed { display: grid; }
+.placed > .top { grid-area: top; }
+.placed > .problems { grid-area: problems; }
+.placed > .rail { grid-area: tools; }
+.placed > .side { grid-area: tool; min-width: 0; min-height: 0; }
+.placed > .stage { grid-area: picture; min-width: 0; min-height: 0; }
+.placed > .right { display: contents; }
+.placed .panel { grid-area: clip; min-width: 0; min-height: 0; width: auto; height: auto; max-height: none; overflow: auto; border-left: 1px solid var(--line); }
+.placed #ai-chat { grid-area: ask; min-width: 0; min-height: 0; width: auto; height: auto; max-height: none; overflow: hidden; border-left: 1px solid var(--line); background: var(--panel); }
+.placed > .tlbar { grid-area: timeline-bar; min-width: 0; flex-wrap: wrap; row-gap: 2px; padding-block: 3px; }     /* with big letters the buttons take a second line instead of being cut off */
+.placed > .tlbar > .tools { flex-wrap: wrap; }
+.placed > .tlbar > .view { margin-left: auto; }
+.placed > .tlbar > .cut-how { order: 1; flex: 0 0 100%; }
+.placed > .tl { grid-area: timeline; min-width: 0; min-height: 0; }
+.placed:not(.tl-set) > .tl { max-height: var(--tl-most, none); }     /* the buttons and a useful picture come first */
+.placed.no-timeline > .tl { height: 0 !important; border: 0; visibility: hidden; }
+.placed.scrolls { overflow: hidden auto; }                            /* so low that not even the buttons fit */
+.placed.tl-set > .tl { height: 100% !important; max-height: none !important; }
+.placed.no-panel .panel, .placed.no-chat #ai-chat { display: none !important; }
+/* Not enough width for both: clip and chat share one column (.right), and the video keeps its size. Each is styled by itself and by the column's state. */
+.placed.stacked > .right { grid-area: ask; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.placed.stacked .panel { flex: 0 1 auto; max-height: 54%; border-bottom: 1px solid var(--line); }
+.placed.stacked #ai-chat { flex: 1 1 0; min-height: 0; }
+.placed.stacked:not(.nothing-picked) .ai-hello { display: none; }
+/* A picked clip gets the height. The chat keeps its title and its field, and takes up to 45% once something was asked. */
+.placed.stacked:not(.nothing-picked) > .right:not(:has(.steps)) .panel { flex: 1 1 0; max-height: none; }
+.placed.stacked:not(.nothing-picked) > .right:not(:has(.steps)) #ai-chat { flex: 0 1 auto; max-height: max(180px, 39%); }
+.placed.stacked:not(.nothing-picked) > .right:not(:has(.steps, .ai-turn)) .ai-log { display: none; }
+#ai-chat .look-fold { align-self: center; flex: none; min-height: 26px; padding: 0 5px; margin: -3px -5px -3px 0; }
+/* A narrow page: the open tool, and a panel called back by its strip, lie over the picture and take nothing from it. */
+.placed.tool-floats > .side, .placed:is(.peek-clip, .caption-entry) .panel, .placed.peek-ask #ai-chat { grid-area: picture; z-index: 13; border: 1px solid var(--line2); background: var(--panel); box-shadow: var(--shadow); }
+.placed.tool-floats > .side { justify-self: start; }
+.placed.tool-floats.tools-right > .side { justify-self: end; }
+.placed:is(.peek-clip, .caption-entry) .panel, .placed.peek-ask #ai-chat { z-index: 14; justify-self: end; width: min(320px, 100%); }
+.placed:is(.peek-clip, .caption-entry) .panel { display: block !important; }
+.placed.peek-ask #ai-chat { display: flex !important; }
+.look-under[aria-expanded="false"] .sign { transform: scaleY(-1); }
+.placed.sizing { user-select: none; }
+
+/* The edges: hardly there until they are pointed at or reached with Tab. */
+.look-edge { position: relative; z-index: 12; touch-action: none; }
+.look-edge::after { content: ""; position: absolute; background: transparent; transition: background var(--move); }
+.look-edge.across { width: 9px; cursor: col-resize; }
+.look-edge.across::after { top: 0; bottom: 0; left: 4px; width: 2px; }
+.look-edge.across[data-at="start"] { justify-self: start; margin-left: -4px; }
+.look-edge.across[data-at="end"] { justify-self: end; margin-right: -4px; }
+.look-edge.across[data-at="end"]::after { left: 3px; }
+.look-edge.up { grid-area: timeline-bar; align-self: start; height: 9px; margin-top: -4px; cursor: row-resize; }
+.look-edge.up::after { left: 0; right: 0; top: 3px; height: 2px; }
+.look-edge[data-for="panelWidth"] { grid-area: clip; }
+.look-edge:is([data-for="chatWidth"], [data-for="stackWidth"]) { grid-area: ask; }
+.look-edge:hover::after, .look-edge.held::after, .look-edge:focus-visible::after { background: var(--accent); }
+.look-edge:focus-visible { outline: none; }
+
+/* What is put away leaves a narrow strip with its name, so it is found again. */
+.look-strip { grid-area: ask; display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 12px 0; border: 0; border-left: 1px solid var(--line); background: var(--panel); color: var(--muted); writing-mode: vertical-rl; cursor: pointer; font-size: var(--fs-2); }
+.look-strip .sign { flex: none; }
+.look-strip:hover { background: var(--panel2); color: var(--text); }
+.look-strip:focus-visible { outline-offset: -3px; }
+.look-strip[aria-label="Show Clip"] { grid-area: clip; }
+
+/* Panels that can be dragged (settings/layout.js). Last, so it wins over the rules above. */
+.placed :is(.ai-head,.side-head,.first-panel > h2,.tlbar,.play,.rail) { cursor: grab; }
+.placed :is(.ai-head,.side-head,.first-panel > h2,.tlbar,.play) { touch-action: none; }
+.placed.docking, .placed.docking * { cursor: grabbing !important; user-select: none; }
+.placed.docked > .side { width: auto; overflow: auto; }
+.placed.docked > .tlbar { align-self: start; overflow: auto; }
+.placed.docked.no-timeline > .tl { display: none; }
+.placed.docked > .rail { width: auto; }
+.placed.docked > .rail.wide-rail { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); align-content: start; }
+.placed.docked > .dock-edge { grid-area: 3 / 1 / -1 / -1; place-self: start; margin: 0; }
+.dock-preview { position: fixed; pointer-events: none; z-index: 9999; border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 6px; }

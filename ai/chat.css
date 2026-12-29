@@ -1,0 +1,112 @@
+/* The chat box. Only inside #ai-chat; every colour is a variable of look/colors.css, the value behind it is that file's own dark one. */
+#ai-chat { min-height: 0; }
+#ai-chat .ai { display: flex; flex-direction: column; height: 100%; min-height: 0; color: var(--text, #e8eaf0); font-size: var(--fs-3, 13px); line-height: 1.45; }
+#ai-chat p, #ai-chat h2, #ai-chat ul { margin: 0; padding: 0; }
+#ai-chat [hidden] { display: none; }
+#ai-chat .ai-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 10px 12px 8px; }
+#ai-chat .ai-head h2 { font-size: var(--fs-4, 14px); font-weight: 650; }
+#ai-chat .ai-state { color: var(--muted, #a9b0be); font-size: var(--fs-2, 12px); }
+
+#ai-chat .ai-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 14px; padding: 4px 12px 12px; }
+#ai-chat .ai-start { display: grid; gap: 10px; }
+#ai-chat .ai-hello { color: var(--muted, #a9b0be); }
+#ai-chat .ai-start.small .ai-hello { display: none; }
+#ai-chat .ai-examples { display: grid; gap: 6px; }
+#ai-chat .ai-example { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 7px 10px; text-align: left; font: inherit; color: var(--text, #e8eaf0); background: var(--panel2, #1b1e25); border: 1px solid var(--line, #272b35); border-radius: var(--r2, 8px); cursor: pointer; }
+#ai-chat .ai-example svg { flex: none; color: var(--accent-ink, #a3aeff); }
+#ai-chat .ai-example:hover { background: var(--panel3, #262a34); border-color: var(--line2, #3b4150); }
+#ai-chat .ai.busy .ai-example { color: var(--muted, #a9b0be); pointer-events: none; }
+
+#ai-chat .ai-turn { display: grid; gap: 8px; }
+#ai-chat .ai-said { justify-self: end; max-width: 88%; padding: 7px 11px; background: var(--accent-soft, #1f2440); border-radius: var(--r3, 12px); overflow-wrap: anywhere; white-space: pre-wrap; max-height: 9em; overflow-y: auto; }
+#ai-chat .ai-card { display: grid; gap: 9px; padding: 11px 12px; background: var(--panel2, #1b1e25); border: 1px solid var(--line, #272b35); border-radius: var(--r3, 12px); overflow-wrap: anywhere; }
+#ai-chat .ai-card.ok { border-color: var(--ok, #3ecf8e); }
+#ai-chat .ai-card.bad { border-color: var(--bad, #ff8495); }
+#ai-chat .ai-card.undone { border-color: var(--line, #272b35); color: var(--muted, #a9b0be); }
+#ai-chat .ai-card.undone .ai-done { text-decoration: line-through; }
+#ai-chat .ai-card.work { display: flex; align-items: center; gap: 10px; color: var(--muted, #a9b0be); }
+#ai-chat .ai-title { font-weight: 650; }
+#ai-chat .quiet { color: var(--muted, #a9b0be); font-size: var(--fs-2, 12px); }
+#ai-chat .quiet:empty, #ai-chat .ai-left:empty { display: none; }
+#ai-chat .ai-left { display: grid; gap: 4px; color: var(--warn, #f2b84b); font-size: var(--fs-2, 12px); }
+#ai-chat .ai-done { list-style: none; display: grid; gap: 4px; }
+#ai-chat .ai-done li { display: flex; align-items: baseline; gap: 8px; }
+#ai-chat .ai-time { flex: none; min-width: 42px; padding: 1px 5px; font: inherit; font-size: var(--fs-2, 12px); font-variant-numeric: tabular-nums; color: var(--accent-ink, #a3aeff); background: none; border: 1px solid var(--line, #272b35); border-radius: var(--r1, 6px); cursor: pointer; }
+#ai-chat .ai-time:hover { background: var(--panel3, #262a34); }
+#ai-chat .ai-row { display: flex; flex-wrap: wrap; gap: 8px; }
+#ai-chat .ai-row .btn { display: inline-flex; align-items: center; gap: 6px; }
+/* A button does not take its colour from the box around it, and a waiting one has to stay readable. */
+#ai-chat .btn { color: var(--text, #e8eaf0); }
+#ai-chat .btn.plain { color: var(--muted, #a9b0be); }
+#ai-chat .btn.main { color: var(--accent-text, #0a0c1c); background: var(--accent, #8492ff); }
+#ai-chat .btn:disabled { opacity: 1; color: var(--muted, #a9b0be); background: var(--panel3, #262a34); border-color: var(--line2, #3b4150); }
+
+#ai-chat .ai-label { display: block; color: var(--muted, #a9b0be); font-size: var(--fs-2, 12px); }
+#ai-chat .ai-label b { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 7px; border-radius: 50%; background: var(--panel3, #262a34); color: var(--text, #e8eaf0); font-size: 11px; }
+#ai-chat .ai-label .ai-input { margin-top: 6px; }
+#ai-chat .ai-input { display: block; box-sizing: border-box; width: 100%; padding: 8px 10px; font: inherit; font-size: var(--fs-3, 13px); color: var(--text, #e8eaf0); background: var(--field, #0f1115); border: 1px solid var(--line2, #3b4150); border-radius: var(--r2, 8px); resize: none; }
+#ai-chat .ai-input::placeholder { color: var(--dim, #8b93a4); }
+#ai-chat .ai-makers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+#ai-chat .ai-maker { display: grid; place-items: center; min-height: 36px; padding: 4px; font-weight: 600; text-decoration: none; color: var(--text, #e8eaf0); background: var(--panel3, #262a34); border: 1px solid var(--line2, #3b4150); border-radius: var(--r2, 8px); }
+#ai-chat .ai-maker:hover { border-color: var(--accent, #8492ff); }
+#ai-chat .ai-paste { display: grid; gap: 6px; }
+#ai-chat .ai-more { color: var(--muted, #a9b0be); font-size: var(--fs-2, 12px); }
+#ai-chat .ai-more summary { cursor: pointer; }
+#ai-chat .ai-more p { margin-top: 5px; }
+#ai-chat .ai-link { justify-self: start; padding: 2px 0; font: inherit; font-size: var(--fs-2, 12px); color: var(--accent-ink, #a3aeff); background: none; border: 0; cursor: pointer; text-align: left; }
+#ai-chat .ai-link:hover { text-decoration: underline; }
+
+#ai-chat .ai-camera { display: grid; gap: 7px; }
+#ai-chat .ai-face { position: relative; overflow: hidden; border-radius: var(--r2, 8px); border: 1px solid var(--line2, #3b4150); background: var(--field, #0f1115); cursor: crosshair; touch-action: none; }
+#ai-chat .ai-face-still { display: block; width: 100%; height: auto; }
+#ai-chat .ai-face-mark { position: absolute; box-sizing: border-box; border: 2px solid var(--accent, #8492ff); background: var(--accent-soft, #1f2440); pointer-events: none; }
+#ai-chat .ai-picks { display: flex; flex-wrap: wrap; gap: 5px; }
+#ai-chat .ai-pick { padding: 4px 8px; font: inherit; font-size: var(--fs-2, 12px); color: var(--text, #e8eaf0); background: var(--panel3, #262a34); border: 1px solid var(--line, #272b35); border-radius: var(--r1, 6px); cursor: pointer; }
+#ai-chat .ai-pick:hover, #ai-chat .ai-pick[aria-pressed="true"] { border-color: var(--accent, #8492ff); }
+
+#ai-chat .ai-step { display: grid; gap: 9px; }
+#ai-chat .ai-judge .ai-label b { vertical-align: middle; }
+#ai-chat .ai-sent { font-size: var(--fs-2, 12px); color: var(--muted, #a9b0be); }
+#ai-chat .ai-sheets { display: grid; gap: 6px; }
+#ai-chat .ai-sheets img { display: block; width: 100%; height: auto; border: 1px solid var(--line, #272b35); border-radius: var(--r1, 6px); }
+#ai-chat .ai-row .ai-link { padding: 4px 0; margin-right: 8px; }
+#ai-chat .ai-marks { list-style: none; display: grid; gap: 7px; }
+#ai-chat .ai-marks li { display: flex; align-items: flex-start; gap: 8px; }
+#ai-chat .ai-marks label { display: flex; align-items: flex-start; gap: 7px; cursor: pointer; }
+#ai-chat .ai-marks input { flex: none; margin: 3px 0 0; accent-color: var(--accent, #8492ff); }
+#ai-chat :is(.ai-marks, .ai-judged) b { font-weight: 650; }
+#ai-chat .ai-marks .listen b { color: var(--warn, #f2b84b); }
+
+#ai-chat .ai-form { flex: none; display: grid; gap: 7px; padding: 10px 12px 12px; border-top: 1px solid var(--line, #272b35); }
+#ai-chat .ai-send { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#ai-chat .ai-go { min-width: 72px; }
+#ai-chat :is(button, a, textarea, input, summary):focus-visible { outline: 2px solid var(--accent, #8492ff); outline-offset: 1px; }
+
+#ai-chat .ai-spin { flex: none; width: 14px; height: 14px; border: 2px solid var(--line2, #3b4150); border-top-color: var(--accent, #8492ff); border-radius: 50%; animation: ai-turn 0.9s linear infinite; }
+@keyframes ai-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #ai-chat .ai-spin { animation-duration: 3s; } }
+#ai-chat .ai-tools { padding: 0 10px 6px; align-items: center; max-height: 42%; overflow-y: auto; }
+#ai-chat .ai-tools select { width: 100%; min-width: 0; }
+#ai-chat .ai-tools details[open] { grid-column: 1 / -1; }
+#ai-chat .ai-tools summary { cursor: pointer; }
+#ai-chat .ai-tools details p { margin: 6px 0; }
+#ai-chat .ai-tools details input { max-width: 100%; }
+#ai-chat .ai-card ol { padding-inline-start: 22px; overflow-wrap: anywhere; }
+/* The road to one's own AI: three numbered steps, one main button, everything else quiet. */
+#ai-chat .ai-tools:not(:has(> :not([hidden]))) { display: none; }
+#ai-chat .ai-tools { grid-template-columns: minmax(0, 1fr) auto; padding: 0 12px 8px; }
+#ai-chat .ai-tools details { grid-column: 1 / -1; color: var(--muted, #a9b0be); font-size: var(--fs-2, 12px); }
+#ai-chat .ai-tools select { font: inherit; font-size: var(--fs-2, 12px); min-height: 32px; padding: 4px 8px; place-items: initial; }
+#ai-chat .ai-halt { grid-column: -2 / -1; min-height: 32px; padding: 4px 14px; }
+#ai-chat .ai-card.ask > p { font-weight: 650; }
+#ai-chat .ai-card.ask > div { display: grid; gap: 11px; }
+#ai-chat .ai-card.ask > div:empty { display: none; }
+#ai-chat .ai-card ol.ai-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 11px; }
+#ai-chat .ai-steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 9px; align-items: start; }
+#ai-chat .ai-steps b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--panel3, #262a34); font-size: 12px; font-weight: 650; }
+#ai-chat .ai-steps li > div { display: grid; gap: 8px; padding-top: 1px; }
+#ai-chat .ai-card ol.ai-plan { margin: 0; display: grid; gap: 5px; }
+#ai-chat .ai-card .ai-row > * { flex: 1 1 auto; }
+#ai-chat .ai-same { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+#ai-chat .ai-same input { margin: 0; accent-color: var(--accent, #8492ff); }
+#ai-chat .ai-more pre { max-height: 200px; margin: 6px 0 0; padding: 8px; overflow: auto; font-size: 11px; background: var(--field, #0f1115); border: 1px solid var(--line, #272b35); border-radius: var(--r2, 8px); }

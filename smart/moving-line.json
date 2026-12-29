@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "moving-line",
+  "name": "Moving line",
+  "picture": {
+    "width": 1440,
+    "height": 1920,
+    "fps": 60
+  },
+  "layout": {
+    "seam": 960,
+    "barY": 947,
+    "barHeight": 26
+  },
+  "captions": {
+    "mode": "group",
+    "style": "moving-line",
+    "safeMargin": 0.1111111111111111,
+    "maxWords": 7,
+    "maxChars": 25,
+    "font": "Montserrat",
+    "size": 75,
+    "weight": 800,
+    "y": 960,
+    "strokeWidth": 0,
+    "uppercase": true
+  },
+  "cuts": {
+    "minPause": 0.4,
+    "keepPause": 0.24
+  },
+  "sound": {
+    "targetLufs": -14,
+    "peakDb": -1,
+    "musicBelow": 12,
+    "effectBelow": 8
+  },
+  "lengthMin": 24,
+  "lengthLimit": 30
+}

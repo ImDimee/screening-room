@@ -1,0 +1,63 @@
+/* The timeline: row names on the left, clips on the right. Colours, sizes and corners come from colors.css. */
+.tl { display: grid; grid-template-columns: clamp(96px, calc(var(--fs-2) * var(--heads, 6) + 54px), min(190px, 35%)) minmax(0, 1fr) auto; background: var(--bg); }
+/* The two level bars at the right end. */
+.tl-levels { width: 19px; min-height: 0; overflow: hidden; border-left: 1px solid var(--line); background: var(--panel); position: relative; }
+.tl-levels canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+.tl-heads { overflow: hidden; background: var(--panel); border-right: 1px solid var(--line); }
+.tl-head { display: flex; align-items: center; gap: 6px; padding: 0 6px 0 10px; border-bottom: 1px solid var(--line-soft); font-size: var(--fs-2); color: var(--muted); min-width: 0; }
+.tl-head-ic { display: none; }
+.tl-head-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0; }
+.tl-head-no { flex: none; min-width: 18px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.tl-head-field { flex: 1 1 0; width: 0; min-width: 0; height: 22px; padding: 0 4px; font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line2); border-radius: var(--r1); }
+/* Mute, solo and hide stay out of sight until the row is pointed at, or until one of them is on. */
+.tl-head-btns { display: none; gap: 3px; flex: none; }
+.tl-head:hover .tl-head-btns, .tl-head:focus-within .tl-head-btns, .is-muted .tl-head-btns, .is-solo .tl-head-btns, .is-hidden .tl-head-btns { display: flex; }
+/* Keep the name under the pointer when the row controls appear. */
+.tl-head.two-lines { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr 21px; row-gap: 0; }
+.tl-head.two-lines .tl-head-btns { grid-column: 1 / -1; justify-self: end; }
+.tl-head.two-lines .tl-head-field { width: 100%; }
+.tl-head:not(.two-lines) .tl-head-btns { display: flex; visibility: hidden; }
+.tl-head:not(.two-lines):is(:hover, :focus-within, .is-hidden, .is-muted, .is-solo) .tl-head-btns { visibility: visible; }
+.tl-mini { width: 20px; height: 20px; padding: 0; font-size: 10px; font-weight: 700; border-radius: var(--r1); border: 1px solid var(--line2); background: var(--panel2); color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.tl-mini:hover { color: var(--text); border-color: var(--muted); }
+.is-muted .tl-mini.mute, .is-solo .tl-mini.solo, .is-hidden .tl-mini.hide { background: var(--text); border-color: var(--text); color: var(--panel); }
+
+.tl-scroll { overflow: auto; position: relative; min-width: 0; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+.tl-content { position: relative; min-height: 100%; }
+.tl-ruler-wrap { position: sticky; top: 0; z-index: 6; background: var(--panel); border-bottom: 1px solid var(--line); cursor: ew-resize; }
+.tl-ruler, .tl-wave { position: sticky; left: 0; display: block; pointer-events: none; }
+.tl-row { position: relative; border-bottom: 1px solid var(--line-soft); }
+.tl-row.dim { opacity: .38; }
+.tl-row.drop { background: var(--accent-soft); }
+
+.tl-clip { position: absolute; border-radius: var(--r1); background: color-mix(in srgb, var(--c) var(--clip-mix), var(--panel)); border: 1px solid color-mix(in srgb, var(--c) var(--clip-edge), var(--panel)); color: var(--clip-text); font-size: var(--fs-1); overflow: hidden; white-space: nowrap; display: flex; align-items: center; cursor: grab; min-width: 3px; }
+.tl-clip:hover { border-color: color-mix(in srgb, var(--c) 70%, var(--text)); }
+.tl-clip-label { margin-inline: 8px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.is-audio .tl-clip, .has-sound .tl-clip { background: color-mix(in srgb, var(--c) calc(var(--clip-mix) * .7), transparent); align-items: flex-start; padding-top: 2px; text-shadow: 0 0 3px var(--panel), 0 0 6px var(--panel); }
+.tl-clip.slim { border-radius: min(3px, var(--r1)); padding: 0; border: 0; background: color-mix(in srgb, var(--c) 58%, var(--panel)); }
+.tl-clip.changed { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 34%, transparent); }
+.tl-clip.sel { outline: 2px solid var(--text); outline-offset: -1px; z-index: 3; }
+.tl-clip.multi { outline: 2px solid var(--muted); outline-offset: -1px; z-index: 3; }
+/* The two ends of the picked clip can be taken hold of; the handles show where. */
+.tl-clip.sel:not(.slim)::before, .tl-clip.sel:not(.slim)::after { content: ""; position: absolute; top: 50%; width: 2px; height: min(12px, 50%); border-radius: 1px; background: var(--text); opacity: .75; transform: translateY(-50%); }
+.tl-clip.sel:not(.slim)::before { left: 4px; }
+.tl-clip.sel:not(.slim)::after { right: 4px; }
+.tl-clip.sel:not(.slim) .tl-clip-label { padding-left: 4px; }
+
+.tl-playhead { position: absolute; top: 14px; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--playhead); z-index: 8; pointer-events: none; will-change: transform; }
+.tl-playhead-cap { position: sticky; top: 14px; width: 12px; height: 12px; margin-left: -5px; background: var(--playhead); border-radius: min(3px, var(--r1)) min(3px, var(--r1)) min(6px, var(--r2)) min(6px, var(--r2)); }
+/* A note stands on the ruler at its moment. The line under it is the marker. */
+.tl-note, .tl-note-field { position: absolute; bottom: 1px; z-index: 1; box-sizing: border-box; height: 17px; padding: 0 5px; font: inherit; font-size: var(--fs-1); line-height: 15px; color: var(--text); background: var(--panel2); border: 1px solid var(--marker); border-radius: var(--r1); }
+.tl-note { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.tl-note:hover { max-width: 420px; z-index: 2; background: var(--panel3); }
+.tl-note-field { width: 210px; z-index: 3; background: var(--field); }
+.tl-marker { position: absolute; top: 26px; bottom: 0; width: 1px; background: var(--marker); pointer-events: none; z-index: 1; }
+/* What an AI marked, before anything is cut. The word says it too, so nobody has to tell it by the color. */
+.tl-band { --b: var(--ok); position: absolute; top: 26px; bottom: 0; box-sizing: border-box; pointer-events: none; z-index: 4; overflow: hidden; border: 1px solid var(--b); background: color-mix(in srgb, var(--b) 14%, transparent); }
+.tl-band.out { --b: var(--bad); background: color-mix(in srgb, var(--b) 34%, transparent); }
+.tl-band.listen { --b: var(--warn); border-style: dashed; }
+.tl-band span { position: absolute; left: 0; bottom: 0; padding: 1px 5px; font-size: var(--fs-1); white-space: nowrap; color: var(--text); background: var(--panel); }
+.tl-loop { position: absolute; top: 0; height: 26px; background: color-mix(in srgb, var(--accent) 24%, transparent); z-index: 7; pointer-events: none; }
+.tl-cutline { position: absolute; width: 2px; background: var(--bad); z-index: 9; pointer-events: none; }
+.tl-snapline { position: absolute; top: 26px; bottom: 0; width: 1px; background: var(--accent); z-index: 9; pointer-events: none; }
+.tl-edit-tip { position: absolute; z-index: 11; pointer-events: none; padding: 4px 9px; border-radius: var(--r2); background: var(--text); color: var(--panel); font-size: var(--fs-1); font-variant-numeric: tabular-nums; white-space: nowrap; }

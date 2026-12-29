@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "white-bar",
+  "name": "White bar",
+  "picture": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 60
+  },
+  "layout": {
+    "seam": 608,
+    "barY": 608,
+    "barHeight": 224
+  },
+  "captions": {
+    "mode": "group",
+    "style": "white-bar",
+    "safeMargin": 0.1111111111111111,
+    "maxWords": 3,
+    "maxChars": 18,
+    "font": "Arimo",
+    "size": 80,
+    "weight": 700,
+    "y": 1000,
+    "strokeWidth": 11,
+    "uppercase": false
+  },
+  "cuts": {
+    "minPause": 0.32,
+    "keepPause": 0.2
+  },
+  "sound": {
+    "targetLufs": -14,
+    "peakDb": -1,
+    "musicBelow": 15,
+    "effectBelow": 8
+  },
+  "lengthMin": 8,
+  "lengthLimit": 15
+}

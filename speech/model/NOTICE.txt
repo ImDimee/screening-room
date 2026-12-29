@@ -1,0 +1,15 @@
+Speech model files in this folder: where they come from and what we changed
+
+Original: Whisper base.en by OpenAI
+Link: https://huggingface.co/openai/whisper-base.en
+Exact version: 911407f4214e0e1d82085af863093ec0b66f9cd6
+License: Apache License 2.0, full text in app/Apache-2.0.txt
+The maker's own description: app/Whisper-README.txt
+
+THESE FILES WERE CHANGED by the Screening Room authors on 2026-12-26.
+
+listen.onnx   Made from the first half of the model (the encoder). Converted to the ONNX format and stored as 8-bit numbers.
+write.onnx    Made from the second half of the model (the decoder). Converted to the ONNX format and stored as 8-bit numbers.
+words.json    The word list, taken out of the original tokenizer.json and saved in a shorter form.
+
+They are not the original files, and OpenAI has not checked or approved them.
