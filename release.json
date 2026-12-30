@@ -1,5 +1,5 @@
 {
-  "version": "one-13-9c094173ae542822",
+  "version": "one-13-73e97278da4e7fd1",
   "files": [
     {
       "path": "ai/ask.js",
@@ -493,8 +493,8 @@
     },
     {
       "path": "local/video-file.js",
-      "bytes": 29234,
-      "sha256": "03c0b0a369005b0e49ccac3432f6802a6992efdd80f1e3a6f9e9627a9bbf95f9"
+      "bytes": 31782,
+      "sha256": "b574da4a07ec5069a9bf20bb2e918240f12df502b4d013c09df25276630ae289"
     },
     {
       "path": "local/write-mp4.js",
@@ -859,7 +859,7 @@
     {
       "path": "sw.js",
       "bytes": 20936,
-      "sha256": "ea2ed0f987cc50e12d380e292e4451aa307bc335f34b4afd636d0adbe198c10e"
+      "sha256": "e716bc8541bb2c2195f2c5a953b090da7b2faeca3b94a1740bf276e4fc0db2bd"
     }
   ]
 }

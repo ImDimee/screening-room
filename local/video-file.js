@@ -217,22 +217,51 @@ class DecodedPictures {
 
 /** The same through the browser's player, for everything else it can play. */
 class PlayerPictures {
-  constructor(url, fps) { this.url = url; this.step = 1 / (fps || 30); this.now = null; }
+  constructor(url, fps, length) { this.url = url; this.length = length || 0; this.step = 1 / (fps || 30); this.now = null; this.first = 0; this.shift = 0; }
+  async open() {
+    const v = this.v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.playsInline = true;
+    await new Promise((y, n) => { v.onloadeddata = y; v.onerror = () => n(new Error('This browser cannot play one of the videos.')); v.src = this.url; });
+    // In some recordings the first picture comes a moment after the sound. Before it there is nothing to find.
+    try { const f = new VideoFrame(v); this.first = f.timestamp / 1e6; f.close(); } catch { this.first = 0; }
+  }
+  seek(to) {
+    const v = this.v; this.shown = false;
+    // The player says when it has drawn a picture for the new place. Behind another tab it never says so.
+    if (v.requestVideoFrameCallback) { v.cancelVideoFrameCallback(this.call || 0); this.call = v.requestVideoFrameCallback(() => { this.shown = true; }); }
+    return new Promise((y, n) => { v.onseeked = y; v.onerror = () => n(new Error('One of the videos cannot be read to its end.')); v.currentTime = to; });
+  }
   async at(time) {
-    if (!this.v) {
-      const v = this.v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.playsInline = true;
-      await new Promise((y, n) => { v.onloadeddata = y; v.onerror = () => n(new Error('This browser cannot play one of the videos.')); v.src = this.url; });
+    if (!this.v) await this.open();
+    let v = this.v, tries = 0;
+    // Some files tell the player their length in steps. Asked for a place it does not know yet, it would give another picture.
+    if (this.length && time > v.duration - 0.002 && v.duration < this.length - 0.05) {
+      for (let grown = performance.now(), known = v.duration, asked = 0; v.duration < Math.min(this.length - 0.05, time + 0.002) && performance.now() - grown < 8000;) {
+        await new Promise(r => setTimeout(r, 20)); const now = performance.now();
+        if (v.duration > known) { known = v.duration; grown = now; }
+        else if (now - grown > 300 && now - asked > 1000) { asked = now; await this.seek(Math.max(0, known - 0.002)); }       // it reads on when it is sent to the end it knows
+      }
+      if (v.duration < this.length - 0.05 && time > v.duration - 0.002) this.length = 0;       // it stays shorter: not waited for again
     }
-    const v = this.v, to = Math.min(time, Math.max(0, (Number.isFinite(v.duration) ? v.duration : time) - 0.002));
-    await new Promise((y, n) => { v.onseeked = y; v.onerror = () => n(new Error('One of the videos cannot be read to its end.')); v.currentTime = to; });
+    const to = Math.min(time, Math.max(0, (Number.isFinite(v.duration) ? v.duration : time) - 0.002));
+    await this.seek(to);
     // "Seeked" can come a moment before the new picture does: look at the time the picture itself carries.
+    let stays = null, since = 0;
     for (const start = performance.now(); ;) {
-      const f = new VideoFrame(v), late = to - f.timestamp / 1e6, waited = performance.now() - start;
-      if ((late > -0.002 && late < this.step * 1.1) || (late > -0.002 && waited > 1500) || (to < this.step && waited > 1500)) {
+      const f = new VideoFrame(v), late = to + this.shift - f.timestamp / 1e6, waited = performance.now() - start, before = to < this.first && Math.abs(f.timestamp / 1e6 - this.first) < 0.002;
+      // Some files count their pictures from another start than the player does. What the player has drawn here, and keeps, is the picture of this place.
+      if (!this.shown || stays !== f.timestamp) { stays = this.shown ? f.timestamp : null; since = performance.now(); }
+      const kept = stays !== null && performance.now() - since > 400;
+      if (kept && !before && late <= -0.002) this.shift -= late;
+      if (kept || before || (late > -0.002 && late < this.step * 1.1) || (late > -0.002 && waited > 1500) || (to < this.step && waited > 1500)) {
         this.now?.close(); this.now = f; f.width = f.displayWidth; f.height = f.displayHeight; return f;
       }
       f.close();
-      if (waited > 8000) throw new Error('A picture of one of the videos cannot be found.');
+      // A later picture that stays: the player did not draw the new one. Asked again, then with a new player, before saving stops.
+      if (waited > 2000 * (tries + 1) && tries < 3) {
+        if (++tries < 3) await this.seek(tries === 1 ? 0 : Math.max(0, to - 1)); else { this.close(); await this.open(); v = this.v; }
+        await this.seek(to);
+      }
+      if (waited > 12000) throw new Error('A picture of one of the videos cannot be found. Keep this page in front while it saves, then try again.');
       await new Promise(r => setTimeout(r, 5));
     }
   }
@@ -242,14 +271,14 @@ class PlayerPictures {
 /** { at(second) -> a picture to draw, valid until the next call; close() } */
 export async function openPictures({ file, url, probe }) {
   const t = (await openMp4(file))?.video;
-  let inner = (await DecodedPictures.can(t)) ? new DecodedPictures(file, t) : new PlayerPictures(url, probe?.fps);
+  let inner = (await DecodedPictures.can(t)) ? new DecodedPictures(file, t) : new PlayerPictures(url, probe?.fps, probe?.duration);
   let canvas = null, drawn = null;
   return {
     async at(time) {
       let f;
       try { f = await inner.at(time); } catch (e) {
         if (inner instanceof PlayerPictures) throw e;
-        inner.close(); inner = new PlayerPictures(url, probe?.fps); canvas = drawn = null;
+        inner.close(); inner = new PlayerPictures(url, probe?.fps, probe?.duration); canvas = drawn = null;
         f = await inner.at(time);
       }
       if (!t?.turn || inner instanceof PlayerPictures) return f;

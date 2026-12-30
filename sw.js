@@ -1,4 +1,4 @@
-const VERSION = "one-13-9c094173ae542822";
+const VERSION = "one-13-73e97278da4e7fd1";
 const FILES = [
   {
     "path": "ai/ask.js",
@@ -292,8 +292,8 @@ const FILES = [
   },
   {
     "path": "local/video-file.js",
-    "bytes": 29234,
-    "sha256": "03c0b0a369005b0e49ccac3432f6802a6992efdd80f1e3a6f9e9627a9bbf95f9"
+    "bytes": 31782,
+    "sha256": "b574da4a07ec5069a9bf20bb2e918240f12df502b4d013c09df25276630ae289"
   },
   {
     "path": "local/write-mp4.js",
