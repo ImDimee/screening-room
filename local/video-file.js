@@ -147,6 +147,77 @@ async function read(file) {
   return null;
 }
 
+/** The pictures of an mp4 written in pieces, as CapCut writes them: every piece has its own list. Null for any other file. */
+export async function piecesOf(file) { try { return await readPieces(file); } catch { return null; } }
+async function readPieces(file) {
+  let out = null, id = 0, usual = null, scale = 0, shift = 0, clock = 0; const pos = [], size = [], pts = [], key = [];
+  for (let p = 0, k = 0; p + 8 <= file.size; k++) {
+    if (k > 40000) return null;
+    const h = new DataView(await file.slice(p, p + 16).arrayBuffer()), type = nameAt(h, 4); let long = h.getUint32(0);
+    if (!/^[a-z0-9 ]{4}$/i.test(type)) return null;
+    if (long === 1) long = u64(h, 8); else if (long === 0) long = file.size - p;
+    if (long < 8) return null;
+    if (type === 'moov') {
+      const d = new DataView(await file.slice(p, p + long).arrayBuffer()), all = { at: 8, end: d.byteLength }, more = box(d, all, 'mvex'), head = box(d, all, 'mvhd');
+      if (!more || !head) return null;
+      const movie = d.getUint32(head.at + (d.getUint8(head.at) ? 20 : 12));
+      for (const trak of boxes(d, all.at, all.end)) {
+        if (trak.type !== 'trak' || out) continue;
+        const hdlr = box(d, trak, 'mdia', 'hdlr'), mdhd = box(d, trak, 'mdia', 'mdhd'), tkhd = box(d, trak, 'tkhd'), stsd = box(d, trak, 'mdia', 'minf', 'stbl', 'stsd'), stsz = box(d, trak, 'mdia', 'minf', 'stbl', 'stsz');
+        if (!hdlr || nameAt(d, hdlr.at + 8) !== 'vide' || !mdhd || !tkhd || !stsd) continue;
+        const kinds = [...boxes(d, stsd.at + 8, stsd.end)], v1 = d.getUint8(tkhd.at) === 1;
+        if (kinds.length !== 1 || (stsz && d.getUint32(stsz.at + 8))) return null;                // pictures in both places: left to the player
+        scale = d.getUint32(mdhd.at + (d.getUint8(mdhd.at) ? 20 : 12)); id = d.getUint32(tkhd.at + (v1 ? 20 : 12));
+        const elst = box(d, trak, 'edts', 'elst');
+        if (elst) {
+          const wide = d.getUint8(elst.at) === 1; let wait = 0, real = 0;
+          for (let n = 0, m = d.getUint32(elst.at + 4); n < m; n++) {
+            const q = elst.at + 8 + (wide ? 20 : 12) * n, dur = (wide ? u64(d, q) : d.getUint32(q)) / movie, from = wide ? d.getInt32(q + 8) * 4294967296 + d.getUint32(q + 12) : d.getInt32(q + 4);
+            if (from < 0) { if (!real) wait += dur; } else if (++real === 1) shift = wait - from / scale; else return null;
+          }
+        }
+        const m = tkhd.at + (v1 ? 52 : 40), codec = videoCodec(d, kinds[0], kinds[0].type);
+        if (!scale || !codec?.codec) return null;
+        out = { kind: 'video', simple: true, turn: ((Math.round(Math.atan2(d.getInt32(m + 4), d.getInt32(m)) / (Math.PI / 2)) * 90) + 360) % 360, width: d.getUint16(kinds[0].at + 24), height: d.getUint16(kinds[0].at + 26), ...codec };
+      }
+      if (!out) return null;
+      for (const x of boxes(d, more.at, more.end)) if (x.type === 'trex' && d.getUint32(x.at + 4) === id) usual = { dur: d.getUint32(x.at + 12), size: d.getUint32(x.at + 16), flags: d.getUint32(x.at + 20) };
+    } else if (type === 'moof') {
+      if (!out) return null;
+      const d = new DataView(await file.slice(p, p + long).arrayBuffer()); let first = true;
+      for (const traf of boxes(d, 8, d.byteLength)) {
+        if (traf.type !== 'traf') continue;
+        const tfhd = box(d, traf, 'tfhd'); if (!tfhd) return null;
+        const flags = d.getUint32(tfhd.at) & 0xffffff, mine = d.getUint32(tfhd.at + 4) === id, lone = first; first = false;
+        if (!mine) continue;
+        let q = tfhd.at + 8, base = p; const use = { dur: 0, size: 0, flags: 0, ...usual };
+        if (flags & 1) { base = u64(d, q); q += 8; } else if (!(flags & 0x20000) && !lone) return null;      // counted from the end of another track's part: left to the player
+        if (flags & 2) q += 4;
+        if (flags & 8) { use.dur = d.getUint32(q); q += 4; }
+        if (flags & 16) { use.size = d.getUint32(q); q += 4; }
+        if (flags & 32) { use.flags = d.getUint32(q); q += 4; }
+        const tfdt = box(d, traf, 'tfdt'); if (tfdt) clock = d.getUint8(tfdt.at) ? u64(d, tfdt.at + 4) : d.getUint32(tfdt.at + 4);
+        let place = null;
+        for (const run of boxes(d, traf.at, traf.end)) {
+          if (run.type !== 'trun') continue;
+          const f = d.getUint32(run.at) & 0xffffff, n = d.getUint32(run.at + 4); let r = run.at + 8, one = null;
+          if (f & 1) { place = base + d.getInt32(r); r += 4; } else if (place === null) return null;
+          if (f & 4) { one = d.getUint32(r); r += 4; }
+          for (let i = 0; i < n; i++) {
+            let dur = use.dur, bytes = use.size, mark = i === 0 && one !== null ? one : use.flags, later = 0;
+            if (f & 0x100) { dur = d.getUint32(r); r += 4; } if (f & 0x200) { bytes = d.getUint32(r); r += 4; }
+            if (f & 0x400) { mark = d.getUint32(r); r += 4; } if (f & 0x800) { later = d.getInt32(r); r += 4; }
+            if (!bytes || place + bytes > file.size || later < 0) return null;                  // counted backwards: programs disagree about the start, so the player decides
+            pos.push(place); size.push(bytes); pts.push((clock + later) / scale + shift); key.push(mark & 0x10000 ? 0 : 1); place += bytes; clock += dur;
+          }
+        }
+      }
+    }
+    p += long;
+  }
+  return out && pos.length && key[0] ? Object.assign(out, { n: pos.length, pos, size, pts, key }) : null;
+}
+
 /** Reads samples one after another; nearby ones come from the disk together. */
 class Samples {
   constructor(file, track) { this.file = file; this.track = track; this.from = 0; this.data = new Uint8Array(0); }
@@ -247,12 +318,12 @@ class PlayerPictures {
     // "Seeked" can come a moment before the new picture does: look at the time the picture itself carries.
     let stays = null, since = 0;
     for (const start = performance.now(); ;) {
-      const f = new VideoFrame(v), late = to + this.shift - f.timestamp / 1e6, waited = performance.now() - start, before = to < this.first && Math.abs(f.timestamp / 1e6 - this.first) < 0.002;
+      const f = new VideoFrame(v), own = to - f.timestamp / 1e6, late = own + this.shift, waited = performance.now() - start, before = to < this.first && Math.abs(f.timestamp / 1e6 - this.first) < 0.002;
       // Some files count their pictures from another start than the player does. What the player has drawn here, and keeps, is the picture of this place.
       if (!this.shown || stays !== f.timestamp) { stays = this.shown ? f.timestamp : null; since = performance.now(); }
       const kept = stays !== null && performance.now() - since > 400;
       if (kept && !before && late <= -0.002) this.shift -= late;
-      if (kept || before || (late > -0.002 && late < this.step * 1.1) || (late > -0.002 && waited > 1500) || (to < this.step && waited > 1500)) {
+      if (kept || before || (late > -0.002 && late < this.step * 1.1) || (this.shown && own > -0.002 && own < this.step * 1.1) || (late > -0.002 && waited > 1500) || (to < this.step && waited > 1500)) {
         this.now?.close(); this.now = f; f.width = f.displayWidth; f.height = f.displayHeight; return f;
       }
       f.close();
@@ -270,7 +341,7 @@ class PlayerPictures {
 
 /** { at(second) -> a picture to draw, valid until the next call; close() } */
 export async function openPictures({ file, url, probe }) {
-  const t = (await openMp4(file))?.video;
+  const t = (await openMp4(file))?.video ?? await piecesOf(file);
   let inner = (await DecodedPictures.can(t)) ? new DecodedPictures(file, t) : new PlayerPictures(url, probe?.fps, probe?.duration);
   let canvas = null, drawn = null;
   return {

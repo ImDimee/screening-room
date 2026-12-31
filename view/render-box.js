@@ -64,6 +64,7 @@ export function renderBox(id, comp, sig, before, files = { lost: () => [], open:
       h('label', { class: 'row', title: 'Aims for an even overall volume. Very quiet sound or loud peaks can leave it quieter. The balance between clips stays the same.' }, h('span', null, 'Even loudness, as on YouTube'), h('input', { type: 'checkbox', checked: settings.get('evenLoudness'), onchange: e => settings.set('evenLoudness', e.target.checked) })),
       h('p', { class: 'row' }, h('span', null, `mp4, ${shortTime(c.duration)} long`), size), room, notice,
       local && typeof globalThis.showDirectoryPicker === 'function' ? h('p', { class: 'where' }, 'Pick a folder for the finished video. Leave the new file alone until saving finishes. If your browser refuses Downloads, pick a folder inside it or use Save to Downloads if shown for a short video.') : null,
+      local ? h('p', { class: 'where' }, 'Saving can take a few minutes, longer on a slow PC. Keep this tab open.') : null,
       h('div', { class: 'buttons' }, go, plain));
     count();
   }
