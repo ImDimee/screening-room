@@ -1,5 +1,5 @@
 {
-  "version": "one-13-7ae0cf99b77ffd0a",
+  "version": "one-13-f648082976c77d10",
   "files": [
     {
       "path": "ai/ask.js",
@@ -23,8 +23,8 @@
     },
     {
       "path": "ai/chat.js",
-      "bytes": 17945,
-      "sha256": "13acd0c4358ef8499700c27d8ca1cc350bab997d3ac523f97ba4cc3379c167bf"
+      "bytes": 17940,
+      "sha256": "1a027913aab32da0347765d8331af100769fc5e25a4afa699ee0476433cabe20"
     },
     {
       "path": "ai/checked.js",
@@ -104,7 +104,7 @@
     {
       "path": "ai/understand.js",
       "bytes": 36983,
-      "sha256": "9ca81bfcce071af7a04e8f53a0bbf4e3914003498b7af00453c320fc595ac8dc"
+      "sha256": "b46e67eff317c31cae21c9168a7df3f1100cf19e3f2469de7fa5f013a7a17bb4"
     },
     {
       "path": "ai/what-makes-a-clip-work.txt",
@@ -273,8 +273,8 @@
     },
     {
       "path": "help/layout-and-face-camera.md",
-      "bytes": 2257,
-      "sha256": "6fb2929fe523c415f5ced9d5c64baf7934fb83ef2da6726be6243a2da22e2241"
+      "bytes": 2239,
+      "sha256": "772ddb805f85b4236af11ddf6e65ce9e84008235ef229394a6019ab946a446d7"
     },
     {
       "path": "help/pictures/1-open-a-video.png",
@@ -343,8 +343,8 @@
     },
     {
       "path": "help/pictures/layout-white-bar.png",
-      "bytes": 52983,
-      "sha256": "ba139e9180ef16503f0dfba2d2d5cf858cf31359752db66512a811cbaa8e396b"
+      "bytes": 125578,
+      "sha256": "3b3e3dc017dd0dca1b5d782ee2c03a32a293945962cfa77182bb9ea44d1cabac"
     },
     {
       "path": "help/pictures/layout.png",
@@ -588,8 +588,8 @@
     },
     {
       "path": "smart/actions.js",
-      "bytes": 11835,
-      "sha256": "8b8b535f006da1a62c93a2760d97cad25627e800aadcd19599e4d99a212fbc54"
+      "bytes": 11797,
+      "sha256": "ce5cb41b0dd15348b79b84a155922b9feeb6b1ebdac4f8751d0bea9b0682cb2b"
     },
     {
       "path": "smart/audio.js",
@@ -598,8 +598,8 @@
     },
     {
       "path": "smart/formats.js",
-      "bytes": 7431,
-      "sha256": "c99453b359f822a164bf6552367506e8db6e96498c16150769fd50918472696c"
+      "bytes": 7440,
+      "sha256": "fb7b2245e63b740bbee9d24fa7eab2a496824bd1dfccd2b4eec60262478ad342"
     },
     {
       "path": "smart/formats3.js",
@@ -748,8 +748,8 @@
     },
     {
       "path": "view/camera.js",
-      "bytes": 15292,
-      "sha256": "ca3383624dfc8edcfda14726c4d6a1577d270d83b1cf59449972ab01cf757e72"
+      "bytes": 15262,
+      "sha256": "41ee1ed70b52fb6a04b08c36bbfd20916a268135b4458d6085b3b85f683f04b1"
     },
     {
       "path": "view/caption-looks.js",
@@ -859,7 +859,7 @@
     {
       "path": "sw.js",
       "bytes": 20928,
-      "sha256": "053e77bd49fe231461f5aaf8bc537e6fb9955b5e887fa6c0bee176aaf0c20f68"
+      "sha256": "484ba0d552117099b2dcecfbe6772b7c623783ae9c6eaeadbb38c11c39585454"
     }
   ]
 }

@@ -63,7 +63,7 @@ function layoutFor({face,sourceWidth=1920,sourceHeight=1080,setup='',id},format)
   if (!range(sourceWidth,1,65536) || !range(sourceHeight,1,65536)) throw Error('Check the video size.');
   if (face && (![face.x,face.y].every(x => range(x,0,1)) || ![face.w,face.h].every(x => range(x,0.001,1)) ||
       face.x+face.w > 1.0000001 || face.y+face.h > 1.0000001)) throw Error('Mark the camera inside the picture.');
-  if (typeof setup !== 'string' || setup.length > 120 || setup.split('\n').length > 2) throw Error('Keep the setup to one or two short lines.');
+  if (typeof setup !== 'string' || setup.length > 120 || setup.split('\n').length > 2) throw Error('Keep the line on the bar to one or two short rows.');
   const aspect = sourceWidth/sourceHeight, c = format.captions;
   return {
     id:format.id,clipId:id ?? null,width,height,fps,

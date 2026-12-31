@@ -135,7 +135,7 @@ export function mountChat(element, editor, smart = { analyzeAudio, makeCaptions,
     let timed = null, wait = false;
     const words = h('textarea', { class: 'ai-input', rows: 3, placeholder: 'Type what is said or paste timed lines', 'aria-label': 'What is said' });
     const heard = h('p', { class: 'quiet', role: 'status' });
-    const line = bar ? h('input', { class: 'ai-input', maxlength: 90, value: need.format.setup, placeholder: 'He thought he was safe', 'aria-label': 'The line in the white bar' }) : null;
+    const line = bar ? h('input', { class: 'ai-input', maxlength: 90, value: need.format.setup, placeholder: 'Fighting an iron golem', 'aria-label': 'The line in the white bar' }) : null;
     const make = h('button', { class: 'btn main', type: 'button', onclick: () => finish() }, need.format ? `Make the ${FORMATS[need.format.id]} clip` : 'Add captions');
     const ready = () => { make.disabled = wait || (need.format ? !camera?.chosen() || (bar && !line.value.trim()) : !timed && !words.value.trim()); };
     const camera = need.format ? cameraBox(editor, () => ready()) : null;
@@ -158,7 +158,7 @@ export function mountChat(element, editor, smart = { analyzeAudio, makeCaptions,
       } catch (e) { if (!fitting.signal.aborted) heard.textContent = e?.message || 'The words could not be laid over the sound.'; }
     };
     const card = h('div', { class: 'ai-card ask' },
-      camera?.el, line && h('label', { class: 'ai-label' }, 'The line in the white bar. Say the setup, never the ending.', line),
+      camera?.el, line && h('label', { class: 'ai-label' }, 'The line in the white bar. Say what the clip is about.', line),
       h('div', { class: 'ai-label' }, need.format ? 'Captions. You can leave this out.' : 'Type the spoken words or use the editor’s caption tool.'),heard,words,
       h('div', { class: 'ai-row' }, make, h('button', { class: 'btn plain', type: 'button', onclick: () => { close(); turn.append(h('div', { class: 'ai-card' }, h('p', null, 'Left as it was.'))); } }, 'Cancel')));
     line?.addEventListener('input', ready); words.addEventListener('input', read); leave.push(close);

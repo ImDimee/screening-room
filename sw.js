@@ -1,4 +1,4 @@
-const VERSION = "one-13-7ae0cf99b77ffd0a";
+const VERSION = "one-13-f648082976c77d10";
 const FILES = [
   {
     "path": "ai/ask.js",
@@ -22,8 +22,8 @@ const FILES = [
   },
   {
     "path": "ai/chat.js",
-    "bytes": 17945,
-    "sha256": "13acd0c4358ef8499700c27d8ca1cc350bab997d3ac523f97ba4cc3379c167bf"
+    "bytes": 17940,
+    "sha256": "1a027913aab32da0347765d8331af100769fc5e25a4afa699ee0476433cabe20"
   },
   {
     "path": "ai/checked.js",
@@ -103,7 +103,7 @@ const FILES = [
   {
     "path": "ai/understand.js",
     "bytes": 36983,
-    "sha256": "9ca81bfcce071af7a04e8f53a0bbf4e3914003498b7af00453c320fc595ac8dc"
+    "sha256": "b46e67eff317c31cae21c9168a7df3f1100cf19e3f2469de7fa5f013a7a17bb4"
   },
   {
     "path": "ai/what-makes-a-clip-work.txt",
@@ -387,8 +387,8 @@ const FILES = [
   },
   {
     "path": "smart/actions.js",
-    "bytes": 11835,
-    "sha256": "8b8b535f006da1a62c93a2760d97cad25627e800aadcd19599e4d99a212fbc54"
+    "bytes": 11797,
+    "sha256": "ce5cb41b0dd15348b79b84a155922b9feeb6b1ebdac4f8751d0bea9b0682cb2b"
   },
   {
     "path": "smart/audio.js",
@@ -397,8 +397,8 @@ const FILES = [
   },
   {
     "path": "smart/formats.js",
-    "bytes": 7431,
-    "sha256": "c99453b359f822a164bf6552367506e8db6e96498c16150769fd50918472696c"
+    "bytes": 7440,
+    "sha256": "fb7b2245e63b740bbee9d24fa7eab2a496824bd1dfccd2b4eec60262478ad342"
   },
   {
     "path": "smart/formats3.js",
@@ -522,8 +522,8 @@ const FILES = [
   },
   {
     "path": "view/camera.js",
-    "bytes": 15292,
-    "sha256": "ca3383624dfc8edcfda14726c4d6a1577d270d83b1cf59449972ab01cf757e72"
+    "bytes": 15262,
+    "sha256": "41ee1ed70b52fb6a04b08c36bbfd20916a268135b4458d6085b3b85f683f04b1"
   },
   {
     "path": "view/caption-looks.js",

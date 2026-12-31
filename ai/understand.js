@@ -78,7 +78,7 @@ function one(s, quote, now, out) {
   // ---- words on the screen ----
   if (has('white ?bar|bar') && !has('progress|health|hot|loading')) {
     if (takes) return null;
-    if (now.bar && (quote || !has('make|turn|clip|format'))) return quote ? [{ do: 'bar text', text: quote }] : say('Put the new line in quotes, like: make the bar say "He thought he was safe".');
+    if (now.bar && (quote || !has('make|turn|clip|format'))) return quote ? [{ do: 'bar text', text: quote }] : say('Put the new line in quotes, like: make the bar say "Fighting an iron golem".');
     return [{ do: 'format', format: 'white-bar', setup: quote || '' }];
   }
   if (has('moving ?line')) return takes ? null : [{ do: 'format', format: 'moving-line', setup: '' }];

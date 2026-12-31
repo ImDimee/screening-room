@@ -125,7 +125,7 @@ export function layoutPanel(ctx, el) {
   const choose = async (id, name) => {
     if (!ctx.editor.mainClips().length) { toast('Open a video first.', true); return; }
     if (id === 'full') { if (await makeShort(ctx) && !gone) first(); return; }
-    leave(); const bar = id === 'white-bar', words = h('textarea', { rows: 2, maxlength: 90, 'aria-label': 'Words on the white bar', placeholder: 'He has no idea who is behind him' });
+    leave(); const bar = id === 'white-bar', words = h('textarea', { rows: 2, maxlength: 90, 'aria-label': 'Words on the white bar', placeholder: 'Fighting an iron golem' });
     const none = bar ? h('input', { type: 'checkbox', onchange: () => { picker.el.hidden = none.checked; ready(); } }) : null;
     const go = h('button', { class: 'btn main wide', type: 'button', disabled: true, onclick: async () => {
       const face = none?.checked ? null : picker.value(); go.disabled = true; go.textContent = 'Working'; let ok;
@@ -136,7 +136,7 @@ export function layoutPanel(ctx, el) {
     const ready = () => { go.disabled = !(none?.checked || picker?.value()); };
     picker = facePicker(ctx, () => ready());
     put(el, h('div', { class: 'cap' }, h('button', { class: 'btn plain lay-back', type: 'button', onclick: first }, icon('left'), 'All layouts'), picker.el, none ? h('label', { class: 'cap-all' }, none, h('span', null, 'There is no camera in this video')) : null,
-      bar ? h('section', { class: 'cap-block' }, h('h3', null, 'Words on the bar'), words, h('p', { class: 'quiet' }, 'Say what is about to happen, never how it ends.')) : null, go)); ready();
+      bar ? h('section', { class: 'cap-block' }, h('h3', null, 'Words on the bar'), words, h('p', { class: 'quiet' }, 'Say what the clip is about.')) : null, go)); ready();
   };
   first();
   return () => { gone = true; off(); leave(); };

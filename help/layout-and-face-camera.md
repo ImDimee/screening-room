@@ -37,7 +37,7 @@ You can also do this before you pick a style. Press **Set my camera position** u
 
 1. Click **Layout**, then **White bar**.
 2. Check the box around your camera. No camera? Tick **There is no camera in this video**.
-3. Type your line. Say what is about to happen, not how it ends.
+3. Type your line. Say what the clip is about.
 4. Press **Use this layout**.
 
 ![The White bar page. The text box and Use this layout have red boxes.](pictures/layout-white-bar.png)

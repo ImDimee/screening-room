@@ -7,8 +7,8 @@ import { formats, planFormat } from './formats.js';
 
 export const FORMATS = formats.map(f => ({
   id:f.id,name:f.name,...f.picture,needsFace:true,
-  about:f.id === 'white-bar' ? 'Face above the game, with a setup on a white bar. 8 to 15 seconds.' : 'Face and game in equal halves, with words on the line. 24 to 30 seconds.',
-  hint:f.id === 'white-bar' ? 'Say the setup, never the ending.' : 'Mark the camera corner.'
+  about:f.id === 'white-bar' ? 'Face above the game, with your line on a white bar.' : 'Face and game in equal halves, with words on the line.',
+  hint:f.id === 'white-bar' ? 'Write one line for the bar.' : 'Mark the camera corner.'
 }));
 
 function snapshot(editor) {
