@@ -1,33 +1,5 @@
 Name: Camera on top
 About: Face camera above, the game below, words where they meet
 Layout: moving-line
-Length: 15 to 45 (a starting point)
-Needs: a face camera in the picture
 
-WHICH MOMENT FITS
-A stretch where the player talks and plays at the same time and both matter: a fight they comment on, a plan that goes wrong while they explain it.
-
-SETUP AND PAYOFF
-The player's own words are the setup. Start on the sentence that says what they are trying to do. The payoff is when it works, fails or turns around.
-
-THE FIRST SECOND
-Start on the first word of a strong sentence, with the game already moving below.
-
-PACE
-Cut what does not lead to the payoff. Every cut takes the face and the game together. Leave a fight or a chase whole when it stays clear.
-
-CAPTIONS
-Three to six words at a time, white, where the two pictures meet. They follow the voice and never cover the face or the crosshair.
-
-MUSIC AND EFFECTS
-The voice comes first. Quiet music under it is fine. Go closer on the game for a detail that is hard to see on a phone.
-
-THE END
-On the last word that belongs to the payoff.
-
-NEVER
-Show a face from another moment than the game below it. Keep a long stretch where the player neither speaks nor does anything.
-
-A MADE-UP EXAMPLE
-Raw: 95 seconds. A player bets he can cross a lava lake with four blocks, checks his bag, crosses, drops one block, and makes it with half a heart.
-Keep 12 to 17: "I have four blocks. Watch this." Take out 17 to 41: he looks through his bag. Keep 41 to 66: the crossing, the dropped block, the last jump. Take out 66 to 95: he talks about dinner.
+The face camera is at the top, the game is below it, and the captions stand where the two pictures meet.

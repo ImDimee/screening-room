@@ -1,34 +1,5 @@
 Name: Question on top
-About: One question stays on the screen until the video answers it
+About: One question at the top of the screen
 Layout: none
-Length: 10 to 35 (a starting point)
-Needs: nothing special
 
-WHICH MOMENT FITS
-Something with a clear yes or no, a number, or a who. Will it hold? How many are left? Who did it? The video has to show the answer, not only talk about it.
-
-SETUP AND PAYOFF
-The question is the setup: short, honest, and something a stranger would ask too. The payoff is the answer, seen in the picture.
-
-THE FIRST SECOND
-The question is there at once, and we already see what it is about.
-
-PACE
-Every piece either brings us closer to the answer or makes us doubt it. Take out all else. Go a little slower right before the answer.
-
-CAPTIONS
-The question stands at the top, white, one or two lines. It goes away when the answer comes. What is said can stand lower down, smaller than the question.
-
-MUSIC AND EFFECTS
-Music that builds can help. Take it down just before the answer.
-
-THE END
-A moment after the answer, just long enough to understand it.
-
-NEVER
-Ask something the clip does not answer. Answer it in the words on the screen before the picture does. Use a question everybody already knows the answer to.
-
-A MADE-UP EXAMPLE
-Raw: 60 seconds. Two friends stack boats to reach a roof. Five are not enough, six wobble, and with seven one of them gets up and falls off the other side.
-The question: "How many boats does it take?"
-Keep 4 to 9: the first boats and the roof above. Take out 9 to 24: they get more wood. Keep 24 to 33: five are not enough, six wobble. Keep 41 to 50: seven, he is up, and he falls.
+The video fills the screen and one question stands at the top of it in white text.

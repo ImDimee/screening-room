@@ -1,4 +1,4 @@
-const VERSION = "one-13-689d443c28da1bef";
+const VERSION = "one-13-7ae0cf99b77ffd0a";
 const FILES = [
   {
     "path": "ai/ask.js",
@@ -47,28 +47,28 @@ const FILES = [
   },
   {
     "path": "ai/formats/camera-on-top.txt",
-    "bytes": 1589,
-    "sha256": "12486a1c1eb6be3784d8daee72e20fefc753d974b67d864cd273284cca354163"
+    "bytes": 210,
+    "sha256": "60730d0874e167ae4c732bf00bc7e87b71411101af3901bc29f76d1e5629703c"
   },
   {
     "path": "ai/formats/fast-montage.txt",
-    "bytes": 1562,
-    "sha256": "51c4ba7f6d88c35677840c899733d6d34e67fa74f577fc58a098c1a3e240cd13"
+    "bytes": 158,
+    "sha256": "e4c560c7748f880a677ef01d2e12bcaf2137f09b0dc822268efd82bfbcbceda6"
   },
   {
     "path": "ai/formats/question-on-top.txt",
-    "bytes": 1595,
-    "sha256": "1a24e7d0bb54595babd460b10c7cab87e8ef55511a8747af5a16c1b54a8f2e9c"
+    "bytes": 164,
+    "sha256": "e6536f284ad866ddbca70a73c7865430800356cc9b631e2a1db8cc1320748890"
   },
   {
     "path": "ai/formats/story-cut.txt",
-    "bytes": 1709,
-    "sha256": "0a8d198eb0f5010025542cdefbe20ce10ea5f867763623cda69754280afdbe21"
+    "bytes": 163,
+    "sha256": "ffb1907e99da3ded48971512ae1452cc9099ef03f00bf0efcbd704d2e99a48c1"
   },
   {
     "path": "ai/formats/white-bar.txt",
-    "bytes": 1633,
-    "sha256": "b7ba8aa9a85df80c9724705b01dc002bcfa2f234ae81f60813086abd17ca0256"
+    "bytes": 202,
+    "sha256": "c2bcfc7f2051c41bdccd609d548c14676241c47f577cb2e979534edcbf964547"
   },
   {
     "path": "ai/judge-view.js",
@@ -77,8 +77,8 @@ const FILES = [
   },
   {
     "path": "ai/judge.js",
-    "bytes": 11731,
-    "sha256": "464c8d3fc24c24e7a185f4f23d3614e57131aed10ba36eb28c48205fbfef7290"
+    "bytes": 11433,
+    "sha256": "19455d61f4c0c29b2eb3e9ed5d3f7ab76bac825a444a497f5e3189b2700bfb0f"
   },
   {
     "path": "ai/picks.js",
@@ -97,8 +97,8 @@ const FILES = [
   },
   {
     "path": "ai/texts.js",
-    "bytes": 11565,
-    "sha256": "f3e7f374a3eb8765e2bcbce0e780a9155e59663026372c2ff1d4547dac223b3b"
+    "bytes": 1739,
+    "sha256": "1809c3f53c7cb0777ae32b7a67cbf8d74689b97f49ba87640b7b666a6638fa6f"
   },
   {
     "path": "ai/understand.js",
@@ -107,8 +107,8 @@ const FILES = [
   },
   {
     "path": "ai/what-makes-a-clip-work.txt",
-    "bytes": 2708,
-    "sha256": "3d85aaf958e11b69ce7176fe60f2b580755914d8775ab11e62d50ccf543d8fdf"
+    "bytes": 73,
+    "sha256": "2876caf5f827b8ed3934ef2bc828b390fd73caa294c4a63bebcf30a7459b3665"
   },
   {
     "path": "app.js",
