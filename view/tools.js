@@ -86,7 +86,7 @@ function shape(ctx, el) {
 }
 
 function quick(ctx, el, show) {
-  const place = h('div'), first = ctx.editor.parts?.first; put(el, first?.openFirst && ctx.editor.parts.formats ? part('A first cut in one click', big('spark', 'Story Time, Fight or Funny Moment', () => first.openFirst(ctx))) : null, part('Quick edits', place), part('Captions', big('caption', 'Captions from your voice', () => show('captions'))));
+  const place = h('div'), first = ctx.editor.parts?.first; put(el, first?.openFirst && ctx.editor.parts.formats ? part('Format, cuts and captions in one press', big('spark', 'Pick a format', () => first.openFirst(ctx))) : null, part('Quick edits', place), part('Captions', big('caption', 'Captions from your voice', () => show('captions'))));
   const m = mountSmart(place, ctx.editor), keep = place.querySelectorAll('input[type=number]')[1]; if (keep) keep.value = Math.max(0.2, settings.get('pauseKeep'));
   return () => m?.destroy?.();
 }

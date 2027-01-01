@@ -20,7 +20,7 @@ The copy holds your edits and settings. It does **not** hold your videos, sounds
 1. Open the settings, then **Your data**.
 2. Under **Load a file** press **Choose a file** and pick your copy.
 3. Wait until it says **Loaded.** Then reload the page (**F5**). Your projects show up only after that.
-4. If the three styles pop up, press **Edit by hand**. Click **Projects** at the top left if you are in the editor. Open the project you want. If the styles pop up again, press **Edit by hand**.
+4. If the formats pop up, press **Edit by hand**. Click **Projects** at the top left if you are in the editor. Open the project you want. If the formats pop up again, press **Edit by hand**.
 5. If you see **Open my files again**, press it and pick the original files it lists.
 
 ![The project is open again. Open my files again has a red box.](pictures/open-my-files-again.png)

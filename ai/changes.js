@@ -10,7 +10,7 @@ const TRANSITIONS = ['fade', 'dissolve', 'slide', 'zoom', 'wipe'];
 const num = v => typeof v === 'number' && Number.isFinite(v);
 const r3 = v => Math.round(v * 1000) / 1000;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const words = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, max) : '');
+const words = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, max) : '');
 export const clock = t => { const c = Math.max(0, Math.floor((t || 0) * 10 + 1e-6)), s = Math.floor(c / 10); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}${c % 10 ? '.' + (c % 10) : ''}`; };
 const long = s => (s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${Math.round(s * 10) / 10} s`);
 
@@ -54,9 +54,12 @@ export async function toOps(list, ctx) {
   const comp = ctx.comp, made = [], left = [], total = comp?.duration || 0, frame = 1 / (comp?.fps || 30);
   const first = [], byClip = [], texts = [], cuts = [], zooms = [], styles = [];
   const shape = (Array.isArray(list) ? list : []).filter(c => c?.do === 'shape' && Object.hasOwn(SHAPES, c.shape)).pop(), [W, H] = shape ? SHAPES[shape.shape] : [comp?.width || 1920, comp?.height || 1080], usual = Math.round(Math.min(W, H) * 0.074);
+  // With a face camera on top, "top" is the first free place under it.
+  const most = v => Array.isArray(v) ? Math.max(...v.map(k => k[1])) : v, face = (comp?.tracks || []).filter(t => !t.hidden).flatMap(t => t.clips).find(c => c.part === 'face' && !c.hidden);
+  const under = !shape && face ? most(face.y) + most(face.h) / 2 : 0, top = under > H * 0.1 && under < H * 0.45 ? under / H + 0.043 : 0.16;
   /** Size, place and color of words on the screen, in the numbers of the picture. */
   const dress = (c, was) => ({ ...(Object.hasOwn(GROW, c.size ?? '') ? { size: Math.round(clamp(was * GROW[c.size], 12, Math.min(W, H) * 0.2)) } : {}), ...(Object.hasOwn(INK, c.color ?? '') ? { fill: INK[c.color] } : {}),
-    ...(['top', 'middle', 'bottom'].includes(c.place) ? { x: Math.round(W / 2), y: Math.round(H * { top: 0.16, middle: 0.5, bottom: H > W ? 0.74 : 0.86 }[c.place]) } : {}) });
+    ...(['top', 'middle', 'bottom'].includes(c.place) ? { x: Math.round(W / 2), y: Math.round(H * { top, middle: 0.5, bottom: H > W ? 0.74 : 0.86 }[c.place]) } : {}) });
   let format = null, needWords = false, speeds = [];
   if (!comp || !(total > 0)) return { ops: [], made, left: ['Open a video first.'], format, needWords };
   const clips = clipList(comp), chosen = new Set((ctx.selection || []).map(String));

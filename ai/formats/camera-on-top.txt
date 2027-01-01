@@ -1,5 +1,0 @@
-Name: Camera on top
-About: Face camera above, the game below, words where they meet
-Layout: moving-line
-
-The face camera is at the top, the game is below it, and the captions stand where the two pictures meet.

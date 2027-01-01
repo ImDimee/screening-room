@@ -39,6 +39,10 @@ For other changes you can ask ChatGPT or Claude. You carry the request there and
 
 **7.** Play it. **Ctrl+Z** once takes all of it back.
 
+## Let it make the first edit
+
+Press **Let my own AI make the first edit**. The editor listens first. Then you carry the request and the answer the same way. If a moment has to stay, type its time. You see every change before it counts.
+
 ## What works well
 
 The AI does not see or hear your video. It only gets times, clip numbers and your caption words.
@@ -46,16 +50,16 @@ The AI does not see or hear your video. It only gets times, clip numbers and you
 - Ask for **one thing at a time**.
 - Be exact: `Cut the first 2 seconds`.
 - To fix a word, say which word and what it should be: `Change "slime" to "Steve"`.
-- `make it better` often fails, or the AI wants to cut good parts.
-- **Making it tall does not work through an AI yet.** Press the blue button **Make a Short**. If you want your face on top, click **Layout** and pick **Face on top**. You can also type `make it vertical` and press **Do it**, without any AI.
+- `make it better` often fails.
+- To make it tall, click **Layout** and pick **Face on top**. You can also type `make it vertical` and press **Do it**, without any AI.
 
 ## It says something is wrong
 
 | What you see | What to do |
 | --- | --- |
-| **One edit does not fit these clips** | Nothing was changed. Ask again for just one thing. |
-| **That answer is incomplete** | Nothing was changed. Ask again for just one thing. |
-| **Copy only the complete answer, from the first { to the last }** | You copied half of it. Copy all of it and paste again. |
+| **That answer is not complete** | You copied half of it. Copy all of it and paste again. |
+| **Nothing changed. Check the edits below.** | Ask again for just one thing. |
+| **Send this correction to the same** AI | Press **Copy correction**, paste it into the same chat and bring back the new answer. |
 
 ## ChatGPT
 
@@ -77,6 +81,6 @@ You must be 13 or older, or older if your country says so. The Gemini web page d
 
 ## Direct links
 
-Direct links to Claude, Codex and Gemini are coming. For now, use copy and paste.
+For now, use copy and paste.
 
 [Back to all help pages](README.md)

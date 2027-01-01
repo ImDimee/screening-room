@@ -9,11 +9,12 @@ const BLEND = new Set(['source-over', 'screen', 'multiply', 'overlay', 'lighter'
 const BLEND_ALIAS = { add: 'lighter', normal: 'source-over', plus: 'lighter' };
 
 /** Source time (seconds in the file) shown at clip-local time lt. */
-export function sourceTime(clip, lt, srcDuration) {
+export function sourceTime(clip, lt, srcDuration, continuous = false) {
   const sp = clip.speed ?? 1;
   let t;
   if (sp >= 0) t = clip.in + lt * sp;
   else t = clip.in + (clip.dur - lt) * -sp;       // negative speed: the same stretch of the file, backwards
+  if (!continuous) t += clip.pictureShift || 0;
   if (clip.loop && srcDuration > 0) t = ((t % srcDuration) + srcDuration) % srcDuration;
   // Half a millisecond forward: when a time falls exactly between two source frames (2x speed does this on every
   // frame), preview and render must pick the same one.

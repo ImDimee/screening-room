@@ -4,6 +4,7 @@
 import * as ort from './runtime/ort.wasm.bundle.min.mjs';
 import { hearStretch, RATE } from './engine.js';
 import { keptFiles, wanted, STORE } from './files.js';
+import { HINT, hintPieces } from './names.js';
 
 let engine = null;
 const say = m => postMessage(m), MB = n => Math.max(1, Math.round(n / 1e6));
@@ -46,7 +47,8 @@ async function open({ threads }) {
   const f = await files(); say({ progress: 1, text: 'Starting' });
   ort.env.logLevel = 'error'; ort.env.wasm.proxy = false; ort.env.wasm.numThreads = threads; ort.env.wasm.wasmBinary = f.runtime;
   const start = b => ort.InferenceSession.create(new Uint8Array(b), { executionProviders: ['wasm'] });
-  engine = { ort, listen: await start(f.listen), write: await start(f.write), about: JSON.parse(new TextDecoder().decode(f.words)) };
+  const about = JSON.parse(new TextDecoder().decode(f.words)); about.before = about.none - 1; about.hint = hintPieces(HINT, about.words);
+  engine = { ort, listen: await start(f.listen), write: await start(f.write), about };
 }
 
 let line = Promise.resolve();                                       // one thing after the other

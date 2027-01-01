@@ -120,13 +120,54 @@ export function toSound(words, sound) {
 export async function hearStretch({ ort, listen, write, about }, sound, signal, onTurn) {
   if (sound.length < RATE / 10) return [];
   const heard = await listen.run({ mel: new ort.Tensor('float32', picture(sound), [1, MELS, FRAMES]) });
+  const primary = await decode(ort, write, about, heard, sound, signal, onTurn);
+  if (!about.hint?.length) return primary;
+  signal?.throwIfAborted();
+  const plain = await decode(ort, write, {...about,hint:[]}, heard, sound, signal);
+  return compareReadings(primary, plain);
+}
+
+// Match in order within a small time window. Do not substitute guesses for words.
+export function compareReadings(primary, plain) {
+  if (!plain.length) return primary.map(w=>({...w,sure:0}));
+  const key = w => w.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+  const out = primary.map(w => ({...w}));
+  let cursor = 0, lastMatch = -1;
+  for (const w of out) {
+    const j = plain.findIndex((v,i) => i >= cursor && Math.abs(v.start-w.start) <= .55 && key(v) === key(w));
+    if (j < 0) { w.sure = 0; continue; }
+    if (j>cursor) w.sure=0;
+    cursor = j + 1;
+    if (w === out.at(-1)) lastMatch = j;
+  }
+  const extra = plain.at(-1), last = out.at(-1);
+  if (last && lastMatch >= 0 && lastMatch === plain.length-2 && extra.sure >= .65 &&
+      extra.end-extra.start >= .06 && extra.start > last.start && extra.start >= last.end-.22 &&
+      key(extra) !== key(last) && !/^(um+|uh+)$/.test(key(extra))) {
+    last.end = Math.min(last.end,extra.start);
+    out.push({...extra,sure:0});
+  }
+  if (last && cursor<plain.length && out.at(-1)===last) last.sure=0;
+  // A hint can suppress hesitations. Restore only isolated candidates in
+  // empty time. The cut still needs a measured dip on both sides.
+  for (const v of plain) {
+    if (!/^(u+h*m+|u+h+|erm+)$/.test(key(v)) || v.sure < .55 || v.end-v.start < .08) continue;
+    const i = out.findIndex(w => w.start >= v.end);
+    if (i > 0 && out[i-1].end <= v.start) out.splice(i,0,{...v});
+  }
+  return out;
+}
+
+async function decode(ort, write, about, heard, sound, signal, onTurn) {
   const never = new Set(about.never), first = new Set(about.first), rows = [], got = [];
-  let feed = { ...heard }, ids = [about.start, about.plain], sure = 0, none = 0;
+  // `about.hint`: word pieces the model reads first, as if they were written before this stretch. It helps with names and is never part of the answer.
+  const hint = about.hint?.length ? [about.before, ...about.hint] : [], lead = hint.length + 1, chance = [];
+  let feed = { ...heard }, ids = [...hint, about.start, about.plain], sure = 0, none = 0;
   for (let i = 0; i < about.layers; i++) for (const k of ['k', 'v']) feed[`past_${k}${i}`] = new ort.Tensor('float32', new Float32Array(0), [1, about.heads, 0, about.size]);
   for (let turn = 0; turn < 220; turn++) {
     signal?.throwIfAborted(); onTurn?.(turn);
     const r = await write.run({ ...feed, tokens: new ort.Tensor('int64', BigInt64Array.from(ids.map(BigInt)), [1, ids.length]) }), [, heads, n, wide] = r.where.dims;
-    for (let i = turn ? 0 : 1; i < n; i++) rows.push(Array.from({ length: heads }, (_, h) => r.where.data.slice((h * n + i) * wide, (h * n + i + 1) * wide)));
+    for (let i = turn ? 0 : lead; i < n; i++) rows.push(Array.from({ length: heads }, (_, h) => r.where.data.slice((h * n + i) * wide, (h * n + i + 1) * wide)));
     const s = r.scores.data; let best = -1, top = -Infinity, all = 0, peak = -Infinity;
     for (let i = 0; i < s.length; i++) if (s[i] > peak) peak = s[i];
     for (let i = 0; i < s.length; i++) all += Math.exp(s[i] - peak);
@@ -134,18 +175,29 @@ export async function hearStretch({ ort, listen, write, about }, sound, signal, 
     for (let i = 0; i < about.start; i++) if (s[i] > top && !never.has(i) && !(turn === 0 && first.has(i))) { top = s[i]; best = i; }
     sure += top - peak - Math.log(all);
     if (best === about.end) break;
-    got.push(best); ids = [best];
+    got.push(best); chance.push(Math.exp(top - peak) / all); ids = [best];
     // The same few pieces over and over: it is stuck. Keep them once.
-    for (let w = 1; w <= 12 && got.length >= w * 5; w++) { const tail = got.slice(-w).join(); let same = 1; while (same < 5 && got.slice(-w * (same + 1), -w * same).join() === tail) same++; if (same === 5) { got.length -= w * 4; rows.length = got.length + 1; turn = 999; break; } }
+    for (let w = 1; w <= 12 && got.length >= w * 5; w++) { const tail = got.slice(-w).join(); let same = 1; while (same < 5 && got.slice(-w * (same + 1), -w * same).join() === tail) same++; if (same === 5) { got.length -= w * 4; chance.length = got.length; rows.length = got.length + 1; turn = 999; break; } }
     for (let i = 0; i < about.layers; i++) for (const k of ['k', 'v']) feed[`past_${k}${i}`] = r[`next_${k}${i}`];
   }
   if (!got.length || (none > 0.6 && sure / (got.length + 1) < -1)) return [];
   const long = sound.length / RATE, start = placeInTime(rows.slice(0, got.length + 1), Math.max(8, Math.min(1500, Math.ceil(long * 50))));
-  return afterPauses(toSound(joinPieces(got, about.words).map(w => ({ text: w.text, start: Math.min(long, start[w.from]), end: Math.min(long, start[w.to]) })), sound));
+  const words = afterPauses(toSound(joinPieces(got, about.words).map(w => ({ text: w.text, start: Math.min(long, start[w.from]), end: Math.min(long, start[w.to]), sure: Math.round(100 * Math.min(...chance.slice(w.from, w.to))) / 100 })), sound));
+  // A final token placed exactly on the exclusive end would disappear
+  // when the transcript is clipped to the recording.
+  const last=words.at(-1), prev=words.at(-2);
+  if (last && last.start >= long && long >= .04) {
+    const at=Math.max(prev?.start ?? 0,long-.12);
+    if (at < long) {
+      if (prev) prev.end=Math.min(prev.end,at);
+      last.start=at; last.end=long; last.sure=0;
+    }
+  }
+  return words;
 }
 
 export async function hear(engine, sound, { signal, onProgress } = {}) {
   const out = [], cuts = pieces(sound);
-  for (const [from, to] of cuts) { for (const w of await hearStretch(engine, sound.subarray(from, to), signal)) out.push({ text: w.text, start: w.start + from / RATE, end: w.end + from / RATE }); onProgress?.(to / sound.length); }
+  for (const [from, to] of cuts) { for (const w of await hearStretch(engine, sound.subarray(from, to), signal)) out.push({ ...w, start: w.start + from / RATE, end: w.end + from / RATE }); onProgress?.(to / sound.length); }
   return out;
 }

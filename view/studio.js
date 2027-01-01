@@ -1,9 +1,10 @@
 // The editing page of version 2: tools on the left, the picture, the picked clip, the chat box, and the timeline under all of it.
 // Every change goes through send(), one after the other, and each one can be undone.
-import { h, put, clear, icon, toast, fmtTime, readTime, clamp, pop, holdPage } from './ui.js';
+import { h, put, clear, icon, toast, hideToast, fmtTime, readTime, clamp, pop, holdPage } from './ui.js';
 import { api, local } from './api.js';
 import { pickFile } from './start-view.js';
 import { droppedFiles, pickFiles } from '../local/files.js';
+import { batchAuthor, batchStorage, turnOf, through, batchEdit } from './many.js';
 import { parts } from '../local/parts.js';
 import { TimelineView, waveChanged } from './timeline.js';
 import { FilmStrip } from './film-strip.js';
@@ -12,6 +13,7 @@ import { levels } from './levels.js';
 import { changesBetween } from './changes.js';
 import { renderBox } from './render-box.js';
 import { keepPicture } from './pictures.js';
+import { canSplit } from '../core/edit.js';
 import { Player } from '../core/player.js';
 import { partners } from '../core/more-ops.js';
 import { goesAlong } from '../core/follow.js';
@@ -22,6 +24,7 @@ import { toolRail } from './tools.js';
 import { inspector } from './inspector.js';
 import { catchPlace, dragHelp, movesAll, newCaption, onLine, restyle, valueAt } from './captions.js';
 import { Renderer } from '../core/draw.js';
+let toldAll = false;                                   // dragging one caption moves all of them: said once
 
 const btn = (ic, label, onclick, more = {}) => h('button', { class: `btn ${more.class || ''}`, type: 'button', title: more.title || label, 'aria-label': label, onclick }, ic ? icon(ic) : null, more.text === false ? null : label);
 const still = v => typeof v === 'number';
@@ -207,7 +210,12 @@ export function studio(root, id, leave) {
 
   // One quiet line: who changed what. Who it was is only said when the project knows it.
   function drawNews() {
-    if (!news) { clear(line); return; }
+    if (!news) {
+      const recovery = local && turnOf(id)?.recovery;
+      if (recovery) put(line, h('span', { title:recovery }, recovery));
+      else clear(line);
+      return;
+    }
     const showIt = () => { const c = news.ids.map(clipOf).filter(Boolean).sort((a, b) => (b.type === 'text') - (a.type === 'text') || a.start - b.start)[0]; if (c) pick(c); };
     put(line, h('span', { title: news.say }, `${news.by || 'Another program'} ${news.say}`), news.ids.length ? btn(null, 'Show it', showIt, { class: 'plain' }) : null, btn('close', 'Hide this line', () => { forget(); tl.setComp(player.comp); drawNews(); picked(); }, { class: 'plain', text: false }));
   }
@@ -216,13 +224,19 @@ export function studio(root, id, leave) {
   // ---- changes --------------------------------------------------------------------------
   async function show(next) {
     if (gone) return;
+    if (!state && local && turnOf(id) && (next.undo || next.redo)) {
+      through(id, { ok: false, says: 'Already edited. Check this project before saving it separately.' });
+      return;
+    }
     const naming = typingTitle();                      // a name that is being typed is never written over
     if (state?.unsaved && !next.unsaved) toast('Project saved.');
     state = next; render.changed?.(); damaged = 0; refused = null; if (!naming) title.value = next.raw.title || '';
     undo.disabled = next.undo == null; redo.disabled = next.redo == null;
     undo.title = next.undo ? `Undo: ${next.undo} (Ctrl+Z)` : 'Nothing to undo'; redo.title = next.redo ? `Redo: ${next.redo} (Ctrl+Y)` : 'Nothing to redo';
+    if (local) batchStorage(id, next.unsaved);
     const u = next.unsaved; notSaved.hidden = !u;
     put(notSaved, u ? h('span', null, u.say) : null, u?.again ? btn(null, 'Try again', () => send('keep').then(ok => { if (ok && state.unsaved) toast('It still could not be saved.', true); }), { title: 'Try to save this project again' }) : null);
+    if (local) batchEdit(id, next.sig);
     if (next.select) { selected = next.select[0] ?? null; all = new Set(next.select); }
     await player.load({ raw: next.raw, media: next.media });
   }
@@ -243,6 +257,8 @@ export function studio(root, id, leave) {
   }
   // The version is the one on screen at the moment of the click, even if a newer one is just being shown.
   // A press while the one before is still being saved waits its turn; if that one fails, the later one is dropped.
+  let chatFolded = false;
+  let aiAsks = false;                                               // the own AI has a question open: its card needs the room of the first steps
   let refusedRender = null, showing = Promise.resolve(), queue = Promise.resolve(true), waiting = 0;
   const send = (what, op, more = {}) => {
     if (!state) return Promise.resolve(false);
@@ -251,6 +267,7 @@ export function studio(root, id, leave) {
       await showing;
       if (gone || (follows && !before) || (gestureWord && !await gestureWord)) return false;
       return run(async () => {
+        if (more.expected && more.expected !== state.sig) throw Error('This project changed. Check it before trying again.');
         const now = typeof op === 'function' ? op() : op; if (op && !now) return null;
         if (ctx.replacingWords?.() && [now].flat().some(o => {
           const c = o?.id && rawOf(o.id);
@@ -266,7 +283,7 @@ export function studio(root, id, leave) {
     }).finally(() => { waiting--; });
     queue = mine; return mine;
   };
-  const edit = (op, more) => send('edit', op, more), step = which => send(which);
+  const edit = (op, more) => send('edit', op, more), step = which => { hideToast(); return send(which); };
   /** Back to the first page, after every change that is still waiting is saved. When one of them fails, the page stays so it can be seen. */
   let going = false, slow = 0;
   async function goBack() {
@@ -372,7 +389,7 @@ export function studio(root, id, leave) {
   }
   /** Cuts the picked clips the line crosses, else the video itself, else whatever lies there. */
   function cutHere() {
-    const at = player.comp ? player.onPicture(player.time) : 0, one = 1 / (player.comp?.fps || 30), crossed = c => c && at >= c.start + one - 2e-5 && at <= c.end - one + 2e-5;
+    const at = player.comp ? player.onPicture(player.time) : 0, crossed = c => c && canSplit(c, at, player.comp.fps);
     return edit(() => {
       // A repeated press must not cut a different row after the first split clears selection.
       if (!all.size && state.splitAt === at) return null;
@@ -413,7 +430,7 @@ export function studio(root, id, leave) {
 
   // ---- beside the picture ----------------------------------------------------------------------
   const saveShort = local && typeof globalThis.showDirectoryPicker === 'function' ? 'Press Save video at the top, then Choose a folder and save.' : 'Press Save video at the top, then Save video in the box.';
-  const SHORT = [['Make it upright', 'The length stays the same. Sides may be cut off. Switching layouts replaces the camera, bar and line.'], ['Put your words on it', 'Press Captions on the left, then type or paste what you say.'], ['Cut the quiet parts', 'Press Quick on the left, then Cut the quiet parts. Nobody is quiet for long? Go on.'], ['Save your video', saveShort]];
+  const SHORT = [['Make it upright', 'The length stays the same. Sides may be cut off. Switching layouts replaces the camera, bar and line.'], ['Put your words on it', 'Press Captions on the left, then Make captions from my voice. English for now. You can also type or paste them.'], ['Cut the quiet parts', 'Press Quick on the left, then Cut the quiet parts. Nobody is quiet for long? Go on.'], ['Save your video', saveShort]];
   const STEPS = [['Cut where the part you do not want starts', 'Click the row of times to put the white line there, then press Cut here.'], ['Cut where it ends', 'Put the white line there too, then press Cut here again.'], ['Take that part out', 'Click that piece in the timeline, then press Delete.'], ['Make it yours', 'Pick a tool on the left, or tell the chat box what you want.'], ['Save your video', 'Press Save video at the top, then choose where it goes.']];
   // With nothing to show beside the video, the video gets that room.
   const roomForVideo = yes => { const page = panel.closest('.edit'); if (page && page.classList.contains('nothing-picked') !== !!yes) { page.classList.toggle('nothing-picked', !!yes); panel.hidden = !!yes; page.dispatchEvent(new Event('panel-empty')); } };
@@ -431,11 +448,13 @@ export function studio(root, id, leave) {
       const pieces = mainPieces(), whole = media(pieces[0]?.src)?.probe?.duration, shorter = whole && pieces.reduce((n, x) => n + x.dur, 0) < whole - 0.25, cut = shorter || pieces.length > 1, wide = player.comp && player.comp.width > player.comp.height, words = captions().some(x => x.part === 'caption');
       // A clip that is short already has its own short way. Every step can be reached, the last one too.
       const isShort = whole && whole <= 60, steps = isShort ? SHORT : STEPS, next = isShort ? (wide ? 0 : !words ? 1 : cut ? 3 : 2) : !shorter ? Math.min(pieces.length, 3) - 1 : words || !wide ? 4 : 3, makes = isShort ? 0 : 3;
-      roomForVideo(!pieces.length || settings.get('hideSteps')); cutHow.hidden = !pieces.length || settings.get('hideSteps'); if (!pieces.length || settings.get('hideSteps')) { put(panel); return; }
+      const hidden = settings.get('hideSteps') || (aiAsks && !chatFolded && !settings.get('hideChat'));
+      roomForVideo(!pieces.length || hidden); cutHow.hidden = !pieces.length || hidden;
+      if (!pieces.length || (hidden && !(local && turnOf(id)))) { put(panel); return; }
       if (parts.formats?.FORMATS?.length && parts.first?.firstCut && parts.first.offered(id) && !cut && !words && pieces.length === 1 && clips().length === 1 && !pieces[0].in && pieces[0].speed === 1) {
         put(panel); clearFirst = parts.first.firstCut(ctx, panel); return;
       }
-      put(panel, h('div', { class: 'side-head' }, h('h2', null, 'Your first clip'), btn('close', 'Close these steps', () => settings.set('hideSteps', true), { class: 'plain', text: false })), h('ol', { class: 'steps' }, steps.map(([what, how], i) => h('li', { class: i === next ? 'next' : i < next ? 'past' : '', 'aria-current': i === next ? 'step' : null }, h('span', { class: 'n', 'aria-label': i < next ? 'Done' : null }, i < next ? '✓' : i + 1), h('span', null, h('b', null, what), h('span', { class: 'how' }, how), i === makes && wide ? h('button', { class: `btn${i === next ? ' main' : ''}`, type: 'button', onclick: () => makeShort(ctx) }, 'Make a Short') : null)))));
+      put(panel, h('div', { class: 'side-head' }, h('h2', null, 'Your first clip'), btn('close', 'Close these steps', () => settings.set('hideSteps', true), { class: 'plain', text: false })), parts.first?.openFirst && parts.formats ? h('button', { class: 'btn wide', type: 'button', onclick: () => parts.first.openFirst(ctx) }, icon('spark'), 'Pick a format') : null, h('ol', { class: 'steps' }, steps.map(([what, how], i) => h('li', { class: i === next ? 'next' : i < next ? 'past' : '', 'aria-current': i === next ? 'step' : null }, h('span', { class: 'n', 'aria-label': i < next ? 'Done' : null }, i < next ? '✓' : i + 1), h('span', null, h('b', null, what), h('span', { class: 'how' }, how), i === makes && wide ? h('button', { class: `btn${i === next ? ' main' : ''}`, type: 'button', onclick: () => makeShort(ctx) }, 'Make a Short') : null)))));
       const tiny = pieces.filter(c => c.dur * tl.fitPps() < 3);
       if (tiny.length) panel.prepend(h('div', { class: 'group' }, h('b', null, 'Pick a short piece'),
         tiny.map(c => btn(null, `${fmtTime(c.start)} – ${fmtTime(c.end)}`, () => pick(c)))));
@@ -459,10 +478,16 @@ export function studio(root, id, leave) {
   /** What the chat box and the smart tools may use. */
   const editor = ctx.editor = {
     parts, openFirst: () => parts.first?.openFirst?.(ctx),
-    applyPlan: async (format, input) => {
+    signature: () => state?.sig,
+    applyPlan: async (format, input, expected) => {
+      // A container can have readable metadata even when its picture will not play.
+      if (mainPieces().some(c => player.videos.get(c.id)?.el.error))
+        return { ok: false, error: 'This browser cannot play the picture in this video. Try another video.' };
       const ops = await format.plan(input);
       if (!Array.isArray(ops) || !ops.length) return { ok: false, error: 'No changes to make.' };
-      return editor.edit(ops, { label: format.name });
+      if (expected && expected !== state.sig) return { ok: false, error: 'This project changed while preparing the cut. Check it before trying again.' };
+      const result = await editor.edit(ops, { label: format.name, expected, by: local ? batchAuthor(id) : null });
+      return { ...result, sig: state.sig };
     },
     id, project: () => (state ? structuredClone(state.raw) : null), get comp() { return player.comp; }, duration: () => player.duration, size: ctx.size, time: () => player.time,
     seek: t => player.seek(clamp(t, 0, player.duration)), play: () => player.play(), pause: () => player.pause(), selection: () => [...all], select: ids => { all = new Set(ids.filter(clipOf)); selected = [...all][0] || null; picked(); },
@@ -470,7 +495,7 @@ export function studio(root, id, leave) {
     edit: async (ops, more = {}) => { const before = new Set(clips().map(c => c.id)), ok = await edit(ops, { ...more, quiet: true }); return ok ? { ok: true, ids: clips().map(c => c.id).filter(x => !before.has(x)) } : { ok: false, error: lastError || 'That could not be done.' }; },
     undo: () => step('undo'), redo: () => step('redo'), on: (what, fn) => { tell.get(what)?.add(fn); return () => tell.get(what)?.delete(fn); },
   };
-  const install = btn(null, 'Install (not needed)', async () => {
+  const install = btn(null, 'Install editor', async () => {
     try { await parts.app.install(); }
     catch { toast('The app could not be installed.', true); }
     refreshParts();
@@ -516,7 +541,7 @@ export function studio(root, id, leave) {
       if (ev.type !== 'pointerup' || !moved) for (const [k, v] of Object.entries(was)) if (v === undefined) delete r[k]; else r[k] = v;
       const at = { x, y, ...(c.type === 'text' ? onLine(ctx, held?.place) : {}) }; held = null;
       drawOver(); // Clear guides immediately, even if the edit needs no reload.
-      if (ev.type === 'pointerup' && moved && !corner && c.type === 'text' && movesAll(ctx, c)) restyle(ctx, c, at); else if (ev.type === 'pointerup' && moved && c.type === 'text' && movesAll(ctx, c)) restyle(ctx, c, { size: clamp(Math.round(c.style.size * s / s0), 8, 1000), ...(c.style.stroke ? { strokeWidth: clamp(Math.round((c.style.strokeWidth || 0) * s / s0), 0, 100) } : {}) }); else if (ev.type === 'pointerup' && moved) edit({ type: 'setPlace', id: c.id, ...(corner ? { scale: s } : at) }); else { Object.assign(c, now); player.requestDraw(); drawOver(); }
+      if (ev.type === 'pointerup' && moved && !corner && c.type === 'text' && movesAll(ctx, c)) { restyle(ctx, c, at); if (!toldAll) { toldAll = true; toast('All captions moved together. To move just one, untick "Change all captions together" on the left first.'); } } else if (ev.type === 'pointerup' && moved && c.type === 'text' && movesAll(ctx, c)) restyle(ctx, c, { size: clamp(Math.round(c.style.size * s / s0), 8, 1000), ...(c.style.stroke ? { strokeWidth: clamp(Math.round((c.style.strokeWidth || 0) * s / s0), 0, 100) } : {}) }); else if (ev.type === 'pointerup' && moved) edit({ type: 'setPlace', id: c.id, ...(corner ? { scale: s } : at) }); else { Object.assign(c, now); player.requestDraw(); drawOver(); }
     };
     picture.addEventListener('pointermove', move); picture.addEventListener('pointerup', end); picture.addEventListener('pointercancel', end);
   });
@@ -540,11 +565,25 @@ export function studio(root, id, leave) {
   const resized = () => fit();
   addEventListener('dragover', overPage); addEventListener('drop', drop); addEventListener('resize', resized);
   const snap = () => { tl.setSnap(settings.get('snap')); snapBtn.classList.toggle('on', settings.get('snap')); };
-  const stops = [settings.on('snap', snap), settings.on('hideSteps', () => { if (!gone) drawPanel(); }), settings.on('look', () => { if (player.comp) { tl.setRowHeight?.(settings.get('rowHeight')); tl.setComp(player.comp); tl.setSelection(selected, all); fit(); } }), settings.on('quality', v => { if (player.comp) { player.renderer.setComp(player.comp, v); player.requestDraw(); } })];
+  const askedAi = e => { aiAsks = !!e.detail; if (!gone) drawPanel(); }; addEventListener('own-ai', askedAi);
+  const stops = [() => removeEventListener('own-ai', askedAi), settings.on('snap', snap), settings.on('hideSteps', () => { if (!gone) drawPanel(); }), settings.on('look', () => { if (player.comp) { tl.setRowHeight?.(settings.get('rowHeight')); tl.setComp(player.comp); tl.setSelection(selected, all); fit(); } }), settings.on('quality', v => { if (player.comp) { player.renderer.setComp(player.comp, v); player.requestDraw(); } })];
+  stops.push(settings.on('hideChat', () => { if (aiAsks && !gone) drawPanel(); }));
   snap(); tl.setRowHeight?.(settings.get('rowHeight')); tool('move'); drawPanel(); bin.disabled = dup.disabled = true;
-  const unplace = layout(page); let chatBox = null;
+  const unplace = layout(page, folded => {
+    chatFolded = folded;
+    if (aiAsks && !gone) drawPanel();
+  });
+  let chatBox = null;
   try { chatBox = mountChat(chat, editor, undefined, { showMarks: list => tl.setBands(list) }); } catch (e) { console.error(e); settings.set('hideChat', true); }
-  api(`projects/${id}`).then(show).catch(e => { erased = e.status === 404; toast(e.message, true); leave(); });
+  api(`projects/${id}`).then(show).catch(e => {
+    if (gone) return;
+    erased = e.status === 404;
+    if (local && turnOf(id)) {
+      through(id, { ok: false, says: erased ? 'This project is no longer here.' : 'Could not read this project. Open it again to retry.' });
+      return;
+    }
+    toast(e.message, true); leave();
+  });
 
   return { player, editor, get pendingEdits() { return waiting ? queue : null; }, destroy() {
     if (!erased && !player.playing && whole()) keepPicture(id, canvas);

@@ -118,7 +118,7 @@ export function openFiles(use, droppedFiles, toast) {
       const button = document.createElement('button');
       button.dataset.appAction = 'true';
       button.className = 'btn';
-      button.textContent = updateReady() ? 'Update' : 'Install (not needed)';
+      button.textContent = updateReady() ? 'Update' : 'Install editor';
       button.onclick = updateReady() ? update : install;
       home.append(button);
     }

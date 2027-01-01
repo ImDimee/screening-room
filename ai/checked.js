@@ -1,7 +1,7 @@
 import {toOps,spreadWords} from './changes.js'
 import {makeCaptions} from '../smart/proposals.js'
 import {CAPTION_LOOKS} from '../view/caption-looks.js'
-function requireValid(ok){if(!ok)throw Error('One edit does not fit these clips. Check its time, clip number and settings.')}
+function requireValid(ok){if(!ok)throw Error('Check the time, clip number and settings for each edit.')}
 // The client advertises exactly the input shapes the server checks.
 const obj=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
 const num=(minimum=0,maximum=86400)=>({type:'number',minimum,maximum})
@@ -12,6 +12,7 @@ const step=(name,fields)=>obj({do:one(name),...fields})
 const range={from:num(),to:num()}
 const place=one('top','middle','bottom')
 const style=one('Green word','White','One big word','Clean','Word lights up','Word by word','One word','Big','In a box','Quiet')
+const size=one('bigger','smaller')
 const shapes=[
   step('zoom',{...range,scale:num(1.02,4)}),step('volume',{clip,db:num(-60,0)}),
   step('fade',{clip,in:num(0.05,10)}),step('fade',{clip,out:num(0.05,10)}),
@@ -24,6 +25,7 @@ const shapes=[
   step('text',{...range,text:str(300),place}),
   step('set_text',{clip,text:str(300)}),
   step('caption_style',{clip,style}),step('caption_style',{clip,place}),step('caption_style',{clip,style,place}),
+  ...[{size},{style},{place},{size,style},{size,place},{style,place},{size,style,place}].map(f=>step('all_captions',f)),
   step('layout',{mode:one('full','stacked','white-bar','moving-line')})
 ]
 const batch=obj({changes:{type:'array',minItems:1,maxItems:12,items:{oneOf:shapes}}})
@@ -72,9 +74,11 @@ export async function planBatch(input,comp,rows,original) {
       case 'set_text':
         requireValid(row.kind==='caption')
         ops.push({type:'setText',id:row.id,text:c.text});break
+      case 'all_captions':
       case 'caption_style': {
-        requireValid(row.kind==='caption'&&original.get(row.id)?.part==='caption')
-        const op={type:'styleCaptions',ids:[row.id]}
+        const all=c.do==='all_captions'?rows.filter(x=>x.kind==='caption'&&original.get(x.id)?.part==='caption'):[row]
+        requireValid(all.length&&all.every(x=>x.kind==='caption'&&original.get(x.id)?.part==='caption'))
+        const op={type:'styleCaptions',ids:all.map(x=>x.id)}
         if(c.style){
           const look=Object.values(CAPTION_LOOKS).find(x=>x.name===c.style)
           requireValid(look)
@@ -85,9 +89,20 @@ export async function planBatch(input,comp,rows,original) {
           requireValid(place.type==='styleCaptions'&&Number.isFinite(place.y))
           op.x=place.x;op.y=place.y
         }
+        if(c.size){
+          // Every caption gets the same size, counted from the one that is there now.
+          const {clip}=all[0],was={size:clip.size??clip.style?.size??comp.width*.067,strokeWidth:clip.strokeWidth??clip.style?.strokeWidth},from=op.size||was.size,by=c.size==='bigger'?1.3:.77
+          requireValid(from>0)
+          op.size=Math.round(Math.min(Math.min(comp.width,comp.height)*.2,Math.max(12,from*by)))
+          const line=op.strokeWidth??was.strokeWidth
+          if(line)op.strokeWidth=Math.round(line*op.size/from)
+          requireValid(op.size!==Math.round(was.size))
+        }
         ops.push(op);break
       }
       case 'text':
+        if(!/[^\s\p{Default_Ignorable_Code_Point}\p{Cf}]/u.test(c.text))
+          throw Error('Ask your AI for visible text to show on the video.')
         requireValid(c.from<=comp.duration-0.5)
         ops.push(...await checked([{do:'caption',text:c.text,from:c.from,to:c.to,place:c.place}]))
         break

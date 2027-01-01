@@ -35,7 +35,7 @@ const CLIP_TYPE_ALIAS = {
 export const VISUAL_TYPES = new Set(['video', 'image', 'shape', 'text', 'fx']);
 
 const KNOWN_CLIP_KEYS = new Set([
-  'id', 'name', 'type', 'note', 'start', 'at', 'dur', 'duration', 'end', 'src', 'in', 'offset', 'speed', 'loop',
+  'id', 'name', 'type', 'note', 'start', 'at', 'dur', 'duration', 'end', 'src', 'in', 'offset', 'speed', 'pictureShift', 'loop',
   'x', 'y', 'w', 'h', 'scale', 'scaleX', 'scaleY', 'rotate', 'opacity', 'anchor', 'fit', 'crop', 'radius', 'blend',
   'filter', 'flipH', 'flipV', 'enter', 'exit', 'audio', 'gain', 'role',
   'shape', 'fill', 'stroke', 'strokeWidth',
@@ -368,7 +368,9 @@ export function normalizeTimeline(raw, opts = {}) {
           if (clip.crop.l + clip.crop.r >= 1 || clip.crop.t + clip.crop.b >= 1) { P('error', where, '"crop" removes the whole picture (values are fractions 0-1)', { clipId: id }); clip.crop = null; }
         }
         if (type === 'video') {
-          clip.in = srcIn; clip.speed = speed; clip.loop = !!c.loop;
+          clip.in = srcIn; clip.speed = speed;
+          if (isNum(c.pictureShift)) clip.pictureShift = c.pictureShift * u;
+          clip.loop = !!c.loop;
           clip.audio = c.audio === true;   // a video clip is silent unless it says "audio": true
           clip.gain = animatable(c.gain ?? 0, { u, dur: isNaN(dur) ? 1 : dur, problems, where, key: 'gain' });
           clip.role = ['voice', 'sfx', 'music', 'audio'].includes(c.role) ? c.role : 'audio';

@@ -1,3 +1,4 @@
+import { notice } from '../counts.js';
 import { openFiles } from '../app/index.js';
 // The first page: open a video, or go on with a project. Also the file picker, used for adding files later.
 import { h, put, icon, toast, dialog, fmtSize, copyButton } from './ui.js';
@@ -5,6 +6,10 @@ import { api, local, pickLocalFile } from './api.js';
 import { keptPicture } from './pictures.js';
 import { droppedFiles, pickWithInput, canPoint } from '../local/files.js';
 import { openSettings, settings, SHAPES } from '../settings/settings.js';
+import { manyBox } from './many.js';
+import { kindOfSrc } from '../core/comp.js';
+import { readLink, forgetLink, loadClip } from '../local/from-link.js';
+import { tidyCopies } from '../local/own-copy.js';
 
 const KIND_ICON = { video: 'film', image: 'picture', audio: 'music' };
 const day = ms => {
@@ -81,19 +86,27 @@ export function startView(root, open, returning = false) {
       });
     }
   } catch { /* This page may not have session storage. */ }
-  const list = h('div', { class: 'cards' }), aside = h('div'), lacks = h('div'); let gone = false;
+  const list = h('div', { class: 'cards' }), aside = h('div'), lacks = h('div'); let gone = false, linked = null;
+  const video = file => kindOfSrc(file.name) === 'video';
   let opening = false;
-  const start = async (src, others = []) => {
-    if (opening) return;
+  const start = async (src, others = [], together = false) => {
+    if (gone || opening) return;
+    if (several && !together) {
+      if (several.occupied) { toast('Finish the current selection first.'); return; }
+      if (others.length && [src, ...others].every(video)) { several.take([src, ...others], true); return; }
+    }
+    if (several) several.opening = true;
     opening = true; word.textContent = 'Opening your video'; go.disabled = tryIt.disabled = true;
     try {
       // The video first; pictures, sounds and more videos that came with it go into the same project.
-      if (local && !/\.(mp4|mov|m4v|webm|mkv)$/i.test(src.name || '')) { const i = others.findIndex(f => /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name)); if (i >= 0) [src, others[i]] = [others[i], src]; }
-      const { id } = await api('projects', { src }), shape = !settings.isOriginal('shape') && SHAPES[settings.get('shape')], ops = [...(shape ? [{ type: 'canvas', width: shape.width, height: shape.height }] : []), ...others.map(f => ({ type: 'addMedia', src: f, at: 0 }))];
-      if (ops.length) { const now = await api(`projects/${id}`); await api(`projects/${id}/edit`, { op: ops, sig: now.sig, label: 'Put the files in' }).catch(e => toast(e.message, true)); }
-      open(id);
+      if (local && !video(src)) { const i = others.findIndex(video); if (i >= 0) [src, others[i]] = [others[i], src]; }
+      const shape = !settings.isOriginal('shape') && SHAPES[settings.get('shape')], ops = [...(shape ? [{ type: 'canvas', width: shape.width, height: shape.height }] : []), ...others.map(f => ({ type: 'addMedia', src: f, at: 0 }))];
+      const label = 'Put the files in';
+      const { id } = await api('projects', together ? { src, recover: local, join: { op: ops, label } } : { src, recover: local });
+      if (!together && ops.length) { const now = await api(`projects/${id}`); await api(`projects/${id}/edit`, { op: ops, sig: now.sig, label }).catch(e => toast(e.message, true)); }
+      if (!gone) open(id);
     }
-    catch (e) { toast(e.message, true); opening = false; word.textContent = 'Open a video'; go.disabled = tryIt.disabled = false; }
+    catch (e) { toast(e.message, true); if (several) several.opening = false; opening = false; word.textContent = 'Open a video'; go.disabled = tryIt.disabled = false; }
   };
   const alternate = h('button', { class: 'btn plain', hidden: true, onclick: async () => {
     const [src] = await pickWithInput(['video'], false);
@@ -108,10 +121,28 @@ export function startView(root, open, returning = false) {
   const word = h('span', null, 'Open a video'), go = h('button', { class: 'btn main huge', onclick: pick }, icon('folder', 24), word);
   const tryIt = h('button', { class: 'btn plain', hidden: true }, 'Try the example video');
   const first = h('div', { class: returning ? 'first low' : 'first' }, go, h('p', null, local ? 'Or drop a video on this page. Your video itself is never changed.' : 'Your video itself is never changed.'), alternate, tryIt);
-  const full = h('div', { hidden: true }, h('h2', null, 'Projects'), list);
+  let choosing = false;
+  const full = h('div', { hidden: true }, h('h2', null, 'Projects'), list), several = local ? manyBox(on => { choosing = on; first.hidden = on || !!linked; }, (src, others) => start(src, others, true)) : null;
   put(root, h('main', { class: 'start' }, h('div', { class: 'start-in' },
     h('header', { class: 'start-head' }, h('h1', null, 'Screening Room'), h('span', { class: 'gap' }), h('button', { class: 'btn plain', type: 'button', title: 'Colors, layout, shortcuts', onclick: () => openSettings() }, icon('gear'), 'Settings')),
-    h('section', { 'aria-label': 'Projects' }, lacks, first, full, aside))));
+    notice ? h('p', { class: 'quiet' }, notice) : null,
+    h('section', { 'aria-label': 'Projects' }, lacks, first, several?.el, full, aside))));
+  // A clip from the Discord comes with its link. It is asked for once, and the link leaves the address bar before anything else.
+  async function fromLink() {
+    let link; try { link = readLink(location.hash); } catch (e) { forgetLink(); toast(e.message, true); return; }
+    if (!link) return; forgetLink(); linked = new AbortController();
+    const bar = h('progress', { max: 1, 'aria-label': 'Loading your clip' }), says = h('p', { role: 'status' }, 'Loading your clip'), box = h('div', { class: 'first low' }, says, bar, h('button', { class: 'btn', type: 'button', onclick: () => linked.abort() }, 'Stop'));
+    first.hidden = true; first.before(box);
+    let file;
+    try {
+      file = await loadClip(link, { signal: linked.signal, onProgress: (f, n) => { if (f != null) bar.value = f; says.textContent = `Loading your clip, ${fmtSize(n)}`; } });
+    } catch (e) { if (!gone && !linked.signal.aborted) toast(e.message, true); }
+    // Stop controls the transfer. Once complete, show the usual opening state.
+    const stopped = linked.signal.aborted;
+    linked = null; box.remove(); first.hidden = choosing;
+    if (file && !gone && !stopped) await start(file);
+  }
+  if (local) { tidyCopies(); fromLink(); }
   const closeActions = openFiles(start, droppedFiles, toast);
   const noDrops = takeDrops(start, 'Press "Open a video" and choose it there.');
   // A helper program that is not installed is said here at once, with the line that installs it.
@@ -140,5 +171,5 @@ export function startView(root, open, returning = false) {
     else toast(e.message, true);
   });
   load();
-  return { destroy() { gone = true; noDrops(); closeActions?.(); } };
+  return { destroy() { gone = true; linked?.abort(); several?.destroy(); noDrops(); closeActions?.(); } };
 }

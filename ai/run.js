@@ -130,7 +130,6 @@ export function runner(editor, smart) {
         if (!steps) throw signal?.aborted ? new Stopped('Stopped. Nothing was changed.') : new Error(r.error || 'The format could not be made. Nothing was changed.');
         plan.left.push(r.error || 'The format could not be made.');
       } else if (worked) { steps++; plan.made.unshift({ t: 0, text: `${FORMATS[f.id]} format${f.setup ? `, with “${f.setup}”` : ''}` }); if (words.length) plan.made.push({ t: words[0].start, text: 'Captions from your words. Check their times.' }); } else plan.left.push('The format changed nothing.');
-      if (r?.overLimit) plan.left.push('The clip is longer than this format should be. Trim it to its best part.');
     }
     const after = stamp(editor);
     let undone = !steps;

@@ -90,7 +90,7 @@ export function quietParts(pcm, rate, options = {}) {
 }
 
 // Round inwards. Do not leave a flash between cuts or eat the last picture.
-export function safePauses(quiet, duration, fps = 30, words = []) {
+export function safePauses(quiet, duration, fps = 30, words = [], whole = []) {
   const cuts = [], minimum = Math.ceil(0.3 * fps) + 1;
   const last = Math.floor(duration * fps + 1e-7);
   let cursor = 0;
@@ -101,8 +101,21 @@ export function safePauses(quiet, duration, fps = 30, words = []) {
     let a = Math.ceil(q.start * fps - 1e-7), b = Math.floor(q.end * fps + 1e-7);
     if (a || cursor) a = Math.max(a, cursor + minimum);
     if (b < last || !a) b = Math.min(b, last - minimum);
+    const length = b - a;
+    // An edge inside a filler moves to the filler's outer end: it stays whole, and the pause beside it still goes.
+    for (const w of whole) {
+      if (w.start < a / fps && a / fps < w.end) a = Math.max(a, Math.ceil(w.end * fps - 1e-7));
+    }
+    for (const w of [...whole].reverse()) {
+      if (w.start < b / fps && b / fps < w.end) b = Math.min(b, Math.floor(w.start * fps + 1e-7));
+    }
+    if (b < last) b = Math.min(b, last - minimum);
+    if (b - a < Math.min(0.08 * fps, length)) continue; // A filler took nearly all of it.
     if (b <= a || (!a && b >= last - minimum && q.end >= duration - 0.001)) continue;
     if (words.some(w => w.start < b / fps && w.end > a / fps)) continue;
+    // Words that overlap each other can still leave an edge inside one. Then nothing is cut here.
+    if (whole.some(w =>
+        (w.start < a / fps && a / fps < w.end) || (w.start < b / fps && b / fps < w.end))) continue;
     cuts.push([a / fps,b / fps]);
     cursor = b;
   }
@@ -123,7 +136,7 @@ export async function quietForClips(editor, { words = [], signal, onProgress } =
     if (!file) throw Error('Open the video file again to check its sound.');
     const speed = clip.speed ?? 1, start = clip.in ?? 0;
     const measured = await analyzeAudio({file, start, end:start + speed * clip.dur}, {
-      signal, minPause:Math.max(0.1, 0.6 * speed),
+      signal, minPause:Math.max(0.1, 0.6 * speed), keepPause:Math.min(0.24, 0.6 * speed),
       onProgress:f => onProgress?.((index + f) / clips.length)
     });
     const time = t => clip.start + (t - start) / speed;

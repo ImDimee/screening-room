@@ -1,12 +1,14 @@
+import { count } from '../counts.js';
 // Browser edition. Only files handed to the page are accepted. Project records
 // refer to immutable media by local IDs, so editing never rewrites a large video.
+import { dropCopies, ownCopy, ONE, mine } from './own-copy.js';
 import { collectSrcs, kindOfSrc, normalizeTimeline } from '../core/comp.js';
 import { applyOp, newProject } from '../core/ops.js';
 import { checkProject, checkLoad, MAX_BYTES } from '../core/safe-project.js';
 import { toast, holdPage } from '../view/ui.js';
 import { renderLocal, expectedSize } from './render.js';
 import { readInfo } from './video-file.js';
-import { pickFiles, toKeep, withoutPointer, keptBytes, fileOf, askAgain, roomLeft, isFull, FULL, saveVideo, projectWork } from './files.js';
+import { pickFiles, markOf, isMark, toKeep, withoutPointer, keptBytes, fileOf, askAgain, roomLeft, isFull, FULL, saveVideo, projectWork } from './files.js';
 
 export const local = true;
 export const hasKey = () => true;
@@ -161,6 +163,7 @@ async function inspect(file, first = false) {
   if (first && kind !== 'video') throw fail(415, 'Choose a video to start.');
   if (!['video', 'audio', 'image'].includes(kind)) throw fail(415, 'Choose a video, picture or sound.');
   const src = uid() + '/' + file.name.replace(/[\\/\x00-\x1f]/g, '_');
+  await markOf(file);                                          // kept with its name, size and date (toKeep)
   const url = URL.createObjectURL(file);
   const probe = { hasVideo: kind === 'video', hasAudio: kind === 'audio', size: file.size };
   try {
@@ -210,10 +213,14 @@ async function mediaOf(raw) {
 
 /** "Open my files again": asks for the files of a project that this visit may not read yet. Must be called by a press. */
 async function reopen(id) {
-  const record = await find(id), lost = [];
+  const record = await find(id), lost = [], project = [];
   await checkFiles(record.raw);
-  for (const src of collectSrcs(record.raw)) if (!files.has(src)) { const kept = await read('files', src); if (kept && !await fileOf(kept, exampleVideo)) lost.push([src, kept]); }
-  const { found, say, denied } = await askAgain(lost);
+  for (const src of collectSrcs(record.raw)) {
+    const kept = await read('files', src) || openNow(src);
+    if (kept) project.push(kept);
+    if (!files.has(src) && kept && !await fileOf(kept, exampleVideo)) lost.push([src, kept]);
+  }
+  const { found, say, denied } = await askAgain(lost, project, readInfo);
   for (const [src, file] of found) remember({ src, file, probe: lost.find(l => l[0] === src)[1].probe });
   return { ...await payload(record), say, denied, left: lost.length - found.size };
 }
@@ -234,25 +241,61 @@ async function payload(record) {
   return { id, raw: structuredClone(raw), sig, media: await mediaOf(raw), undo: undo.at(-1)?.label || null, redo: redo.at(-1)?.label || null, by: undo.at(-1)?.by || null, unsaved: unsaved(id) };
 }
 
-async function create(file) {
+// Persist the original reference and identity first. Expose the new handle only
+// after the writer has closed, the contents match and the file row still exists.
+// A closed tab therefore leaves either a complete copy or the original relink path.
+function recoverLater(entry) {
+  const {file,src}=entry;
+  if(file.builtIn || file.size>ONE || mine.has(file))return;
+  dataBusy++;
+  const work=async()=>{
+    const row=await read('files',src);
+    if(!row || !row.mark || row.recovery || clearing)return;
+    const copy=await ownCopy(file,ONE);
+    if(copy===file || copy.size!==file.size || await markOf(copy)!==row.mark)return;
+    const saved=toKeep({...entry,file:copy});
+    if(!saved.handle || clearing)return;
+    const db=await database();if(!db)return;
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('files','readwrite'), store=tx.objectStore('files'),q=store.get(src);
+      tx.onabort=()=>reject(tx.error);tx.oncomplete=resolve;
+      q.onsuccess=()=>{
+        const old=q.result;
+        if(!old || old.recovery || old.mark!==row.mark || old.date!==row.date || old.size!==row.size)return;
+        try{store.put({...old,recovery:{handle:saved.handle,name:saved.name,date:saved.date,size:saved.size}},src)}
+        catch{tx.abort()}
+      };
+    });
+  };
+  setTimeout(()=>projectWork(work).catch(()=>{}).finally(()=>{dataBusy--}),450);
+}
+async function create(file, onId, join, recover=false) {
   const entry = await inspect(file, true);
   const title = file.name.replace(/\.[^.]+$/, '').slice(0, 100).trim() || 'Video';
   const raw = newProject({ title, src: entry.src, info: entry.probe });
   validate(raw, { [entry.src]: { exists: true, probe: entry.probe } });
   const id = uid();
-  await save({ id, raw, sig: uid(), undo: [], redo: [], deleted: false }, undefined, [entry]);
-  remember(entry);
+  onId?.(id); // A batch can recover this project even if the page closes during the write.
+  const record = { id, raw, sig: uid(), undo: [], redo: [], deleted: false };
+  // A join is one write. Keep the first clip as the Undo step only if all files open.
+  if (join) await change(record, 'edit', { ...join, sig: record.sig }, entry);
+  else {
+    await save(record, undefined, [entry]);
+    remember(entry);
+  }
+  if (recover && !held.has(id)) recoverLater(entry);
+  count('load');
   return { id };
 }
 
-async function change(record, action, body) {
+async function change(record, action, body, first = null) {
   if (body?.sig !== record.sig) throw stale();
-  const before = { raw: record.raw, sig: record.sig }, additions = [];
+  const before = { raw: record.raw, sig: record.sig }, additions = first ? [first] : [];
   let summary, select = null;
   if (action === 'edit') {
     const ops = Array.isArray(body.op) ? body.op : [body.op];
     if (!ops.length || ops.length > 500) throw fail(422, ops.length ? 'That is too much for one step (up to 500 changes).' : 'Choose an edit first.');
-    const media = await mediaOf(record.raw);
+    const media = first ? { [first.src]: { exists: true, probe: first.probe } } : await mediaOf(record.raw);
     const mediaInfo = src => media[src] && { ...media[src].probe, exists: media[src].exists };
     let result;
     for (const value of ops) {
@@ -293,6 +336,7 @@ async function change(record, action, body) {
   }
   await save(record, record.revision, additions);
   additions.forEach(remember);
+  if (first) return;
   return { ...await payload(record), summary, select };
 }
 
@@ -328,6 +372,7 @@ async function startRender(record, body) {
   }
   // Without a chosen place the video has to wait in memory until the browser saves it, so only short ones may go that way.
   if (!place && big > 1.5e9) throw fail(422, `This video would be about ${(big / 1e9).toFixed(1)} GB. This browser cannot write that straight to your disk. Open this page in Microsoft Edge or Google Chrome.`);
+  body.signal?.throwIfAborted(); // Stop during the media or storage checks.
   jobs.set(job, state);
   projectWork(async () => {
     const render = out => renderLocal({ raw, media, fps, scale, even: body.even === true, onProgress, signal, out });
@@ -344,8 +389,10 @@ async function startRender(record, body) {
       link.download = name;
       document.body.append(link);
       link.click();
+      body.onDownload?.();
       link.remove();
     }
+    count('export');
     Object.assign(state, { state: 'done', say: 'Done', percent: 100, size: blob.size, file: name, url, canOpen: false, placed: !!place });
   }).catch(error => {
     if (!signal.aborted) Object.assign(state, { state: 'failed', say: isFull(error) ? FULL : error.message || 'Saving stopped.' });
@@ -378,7 +425,7 @@ async function route(path, body) {
   }
   if (what !== 'projects') throw fail(404, 'That action is unavailable in this edition.');
   if (!id) {
-    if (body) return create(body.src);
+    if (body) return create(body.src, body.onId, body.join, body.recover);
     // Without any storage (a private window) the open projects are still listed. A failed read of real storage is an error.
     const all = new Map((await database() && await read('projects') || []).map(r => [r.id, r]));
     for (const [key, value] of held) all.set(key, value.record);
@@ -391,7 +438,7 @@ async function route(path, body) {
   }
   const current = await find(id);
   if (action === 'version') return !current || current.deleted ? { gone: true } :
-    { sig: current.sig, label: current.undo.at(-1)?.label || null, copies: [] };
+    { sig: current.sig, label: current.undo.at(-1)?.label || null, by: current.undo.at(-1)?.by || null, copies: [] };
   if (!current || (current.deleted && action !== 'back')) throw fail(404, 'That project is no longer here.');
   if (!action) { await checkFiles(current.raw); return payload(current); }
   const record = structuredClone(current);
@@ -449,7 +496,7 @@ async function backup() {
     let whole = true;
     for (const src of collectSrcs(p.raw)) if (!about[src]) {
       const r = waits.get(src) || await mustRead('files', src).catch(rescue) || openNow(src);
-      if (usableFile(r)) about[src] = { name: r.name, size: r.size, date: r.date, kind: r.kind, probe: r.probe, ...(r.builtIn ? { builtIn: true } : {}) };
+      if (usableFile(r)) about[src] = { name: r.name, size: r.size, date: r.date, kind: r.kind, probe: r.probe, ...(isMark(r.mark) ? { mark: r.mark } : {}), ...(r.builtIn ? { builtIn: true } : {}) };
       else whole = false;
     }
     if (whole) try { validate(p.raw, about); projects.push(p.raw); }
@@ -472,7 +519,7 @@ async function restore(data) {
       const f = Object.hasOwn(data.files || {}, src) ? data.files[src] : {}, p = f.probe || {}, kind = ['video', 'image', 'audio'].includes(f.kind) ? f.kind : kindOfSrc(src), to = `local/${uid()}${/\.[a-z0-9]{2,5}$/i.exec(src)?.[0] || '.mp4'}`;
       if (!usableFile(f)) throw fail(422, 'A file name or size is missing from this backup.');
       names.set(src, to);
-      additions.push([to, { name: word(f.name, 200) || 'your file', size: num(f.size), date: num(f.date), kind, ...(f.builtIn === true ? { builtIn: true } : {}),
+      additions.push([to, { name: word(f.name, 200) || 'your file', size: num(f.size), date: num(f.date), kind, ...(isMark(f.mark) ? { mark: f.mark } : {}), ...(f.builtIn === true ? { builtIn: true } : {}),
         probe: { hasVideo: p.hasVideo === true, hasAudio: p.hasAudio === true, size: num(p.size), width: num(p.width), height: num(p.height), duration: num(p.duration), fps: num(p.fps) } }]);
     }
     for (const t of raw.tracks || []) for (const c of t.clips || []) if (names.has(c.src)) c.src = names.get(c.src);
@@ -514,6 +561,7 @@ async function clearAll(saved) {
         };
       });
       snapshots.delete(saved);
+      await dropCopies();
     }, true);
   } finally { clearing = false; }
 }

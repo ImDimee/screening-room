@@ -1,12 +1,13 @@
 // Alignment is an estimate. It never creates a word outside a measured sound interval.
+const epsilon = 1e-8; // Decimal time subtraction can lose a fraction of a sample.
 export function audibleSpans(start,end,silences) {
   const spans = [];
   let at = start;
   for (const gap of silences) {
-    if (gap.start-at >= 0.06) spans.push([at,Math.min(gap.start,end)]);
+    if (gap.start-at >= 0.06-epsilon) spans.push([at,Math.min(gap.start,end)]);
     at = Math.max(at,gap.end);
   }
-  if (end-at >= 0.06) spans.push([at,end]);
+  if (end-at >= 0.06-epsilon) spans.push([at,end]);
   return spans;
 }
 
@@ -18,11 +19,11 @@ function distribute(text,spans,out) {
   const weight = tokens.map(t => Math.sqrt(Math.min(16,t.length))+(/[.!?,]$/.test(t) ? 0.6 : 0));
   let remaining = weight.reduce((sum,w) => sum+w,0);
   let duration = 0, capacity = 0;
-  for (const [a,b] of spans) { duration += b-a; capacity += Math.floor((b-a)/0.04); }
+  for (const [a,b] of spans) { duration += b-a; capacity += Math.floor((b-a+epsilon)/0.04); }
   if (capacity < tokens.length) throw Error('Too many words for this much sound. Check the times.');
   let from = 0;
   for (let i=0; i<spans.length && from<tokens.length; i++) {
-    const [a,b] = spans[i], length = b-a, room = Math.floor(length/0.04);
+    const [a,b] = spans[i], length = b-a, room = Math.floor((length+epsilon)/0.04);
     const aim = remaining*length/duration;
     capacity -= room;
     const minimum = Math.max(0,tokens.length-from-capacity,tokens.length-from >= spans.length-i ? 1 : 0);
@@ -50,7 +51,7 @@ export function fitWords(input,intervals) {
   for (const [a,b] of intervals) {
     if (!Number.isFinite(a) || !Number.isFinite(b) || a < 0 || b <= a || a < (spans.at(-1)?.[0] ?? 0)) throw Error('Check the sound times.');
     if (spans.length && a <= spans.at(-1)[1]+1e-7) spans.at(-1)[1] = Math.max(b,spans.at(-1)[1]);
-    else if (b-a >= 0.04) spans.push([a,b]);
+    else if (b-a >= 0.04-epsilon) spans.push([a,b]);
   }
   const out = [];
   if (typeof input === 'string') distribute(input,spans,out);
@@ -64,7 +65,7 @@ export function fitWords(input,intervals) {
       const parts = [];
       for (let i=cursor; i<spans.length && spans[i][0] < end; i++) {
         const a = Math.max(start,spans[i][0]), b = Math.min(end,spans[i][1]);
-        if (b-a >= 0.04) parts.push([a,b]);
+        if (b-a >= 0.04-epsilon) parts.push([a,b]);
       }
       const clock = t => `${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
       try { distribute(cue.text,parts,out); }

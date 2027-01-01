@@ -6,7 +6,7 @@ It listens on your computer. Your video is not sent anywhere.
 
 ## Make captions
 
-The three styles make captions by themselves. If you edit by hand:
+The formats make captions by themselves. If you edit by hand:
 
 1. Click **Captions** in the tool list.
 2. Press **Make captions from my voice**.
@@ -14,7 +14,11 @@ The three styles make captions by themselves. If you edit by hand:
 
 ## Fix a wrong word
 
-Always read the words once. Some will be wrong.
+Always read the words once. Some will be wrong. It knows many Minecraft names, but not all of them.
+
+Words it was not sure of are underlined. Press **Check 1 marked word** (or more) to go to them one by one. Press **It is right**, press one of the suggestions, or type the word yourself.
+
+For any other word:
 
 1. Click **Captions** in the tool list.
 2. Click the wrong word.

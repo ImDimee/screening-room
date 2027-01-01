@@ -3,7 +3,7 @@
 // edges and cut, and each finished change is reported as one edit (web/core/edit.js).
 import { h, clear, icon, clamp, fmtTime, KIND, add, put, slide } from './ui.js';
 import { PEAKS_PER_SEC } from '../core/audio.js';
-import { trimLimits, firstFrame, lastFrame } from '../core/edit.js';
+import { canSplit, trimLimits, firstFrame, lastFrame } from '../core/edit.js';
 import { frameAt } from '../core/comp.js';
 
 const QUIET = -40, LOUD = 12;   // dB: how far the volume line of a clip can be dragged
@@ -633,7 +633,7 @@ export class TimelineView {
       if (!clipEl) { this.cutLine.hidden = true; this.content.style.cursor = ''; return; }
       const clip = this.clipById(clipEl.dataset.id);
       const t = this.cutTimeAt(e.clientX);
-      const inside = clip && t > clip.start + 0.5 / this.comp.fps && t < clip.end - 0.5 / this.comp.fps;
+      const inside = clip && canSplit(clip, t, this.comp.fps);
       this.content.style.cursor = inside ? 'crosshair' : 'not-allowed';
       this.cutLine.hidden = !inside;
       if (inside) {
@@ -656,7 +656,7 @@ export class TimelineView {
     if (this.edit === 'cut') {
       const t = this.cutTimeAt(e.clientX);
       this.cutLine.hidden = true;
-      if (t > clip.start + 0.5 / this.comp.fps && t < clip.end - 0.5 / this.comp.fps) this.cb.editOp(e.shiftKey ? { type: 'split', at: t } : { type: 'split', at: t, ids: [id] });
+      if (canSplit(clip, t, this.comp.fps)) this.cb.editOp(e.shiftKey ? { type: 'split', at: t } : { type: 'split', at: t, ids: [id] });
       return;
     }
     // Move tool. Shift + click adds a clip to the selection or takes it out (Ctrl is for dragging without snapping).

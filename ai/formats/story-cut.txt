@@ -1,5 +1,0 @@
-Name: Story cut
-About: The spoken words on the screen
-Layout: none
-
-The video fills the screen and the spoken words stand in the lower middle of it in white text.

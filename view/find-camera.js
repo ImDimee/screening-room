@@ -25,16 +25,17 @@ export function findCamera(frames) {
   const skins = table(i => skin[i]), moves = table(i => Math.min(30, 1.5 * middle(greys.map(g => Math.abs(g[i] - usual[i])))));
   const upright = (x, y0, y1) => (colA[y1 * GW + x] - colA[y0 * GW + x]) / (y1 - y0), level = (y, x0, x1) => (rowD[y * (GW + 1) + x1] - rowD[y * (GW + 1) + x0]) / (x1 - x0);
   const all = (s, x0, y0, x1, y1) => s[y1 * (GW + 1) + x1] - s[y0 * (GW + 1) + x1] - s[y1 * (GW + 1) + x0] + s[y0 * (GW + 1) + x0], part = (s, x0, y0, x1, y1) => all(s, x0, y0, x1, y1) / ((x1 - x0) * (y1 - y0));
-  const everything = all(moves, 0, 0, GW, GH); let best = null;
+  const everything = all(moves, 0, 0, GW, GH);
   // Only lines that are an edge over the whole height can be a left or a right side, so few boxes are left to look at.
   const lines = new Float32Array(GW + 1), rights = [];
+  const search = webcam => { let best = null;
   for (let hh = 14; hh <= 62; hh++) for (let y0 = 0; y0 + hh <= GH; y0++) {
     const y1 = y0 + hh, end = Math.min(y0, GH - y1), least = Math.max(20, Math.ceil(hh * 0.72)), most = Math.min(76, Math.floor(hh * 1.95)); rights.length = 0;
     for (let x = 1; x < GW; x++) { lines[x] = upright(x, y0, y1); if (lines[x] >= 3) rights.push(x); } rights.push(GW); lines[0] = lines[GW] = 0;
     for (let x0 = 0; x0 + least <= GW; x0++) {
       if (x0 && lines[x0] < 3) continue;
       for (const x1 of rights) {
-        const w = x1 - x0; if (w < least) continue; if (w > most) break; if (Math.min(x0, GW - x1) > 14 && end > 10) continue;       // a camera sits near an edge
+        const w = x1 - x0; if (w < least) continue; if (w > most) break; if (webcam && !webcam(x0, y0, x1, y1)) continue; if (Math.min(x0, GW - x1) > 14 && end > 10) continue;       // a camera sits near an edge
         const sides = []; if (x0 > 0) sides.push(lines[x0]); if (x1 < GW) sides.push(lines[x1]); if (y0 > 0) sides.push(level(y0, x0, x1)); if (y1 < GH) sides.push(level(y1, x0, x1));
         const weak = Math.min(...sides); if (sides.length < 2 || weak < 3) continue;
         const clear = (weak * 0.7 + sides.reduce((p, q) => p + q, 0) / sides.length * 0.3) * (1 + w * hh / 12000) * (w / hh < 1.2 ? 0.85 : 1) * ((x0 < 3 || x1 > GW - 3) && (y0 < 3 || y1 > GH - 3) ? 1.15 : 1); if (best && clear <= best.score) continue;      // cannot win any more, everything below only takes away
@@ -49,8 +50,33 @@ export function findCamera(frames) {
       }
     }
   }
-  if (!best) return null;
+  return best; };
   // A person sits still in front of a wall that never moves; a piece of the game changes as much as the rest of it.
-  const { x0, y0, x1, y1, weak, tone } = best, own = all(moves, x0, y0, x1, y1), size = (x1 - x0) * (y1 - y0), calm = own / size, rest = (all(moves, 0, 0, GW, GH) - own) / (N - size);
-  return { x: x0 / GW, y: y0 / GH, w: (x1 - x0) / GW, h: (y1 - y0) / GH, sure: weak > 5 && tone > 0.05 && calm < rest * 0.7, why: { weak: +weak.toFixed(1), tone: +tone.toFixed(2), calm: +calm.toFixed(1), rest: +rest.toFixed(1) } };
+  const judge = (best, corner) => {
+    const { x0, y0, x1, y1, weak, tone } = best, own = all(moves, x0, y0, x1, y1), size = (x1 - x0) * (y1 - y0), calm = own / size, rest = (everything - own) / (N - size);
+    return { x: x0 / GW, y: y0 / GH, w: (x1 - x0) / GW, h: (y1 - y0) / GH, sure: corner ? weak > 7 && tone > 0.08 : weak > 5 && tone > 0.05 && rest > 8 && calm < rest * 0.55, why: { weak: +weak.toFixed(1), tone: +tone.toFixed(2), calm: +calm.toFixed(1), rest: +rest.toFixed(1), corner } };
+  };
+  const best = search(null); if (!best) return null;
+  const first = judge(best, false);
+  // An interior shelf or hairline can be sharper than the frame. Prefer a
+  // verified enclosing corner with still room between the two borders.
+  const enclosing = candidate => {
+    const outer = search((l,t,r,b) => (l === 0 || r === GW) && (t === 0 || b === GH) &&
+      l <= candidate.x0 && t <= candidate.y0 && r >= candidate.x1 && b >= candidate.y1 &&
+      r-l <= GW*.36 && r-l >= (candidate.x1-candidate.x0)*1.12 && b-t >= (candidate.y1-candidate.y0)*1.12 &&
+      Math.abs((r-l)/(b-t)-16/9) < .25);
+    if (!outer) return null;
+    // The added rim itself must be still. A large calm centre can mask moving game edges.
+    const area = c => (c.x1-c.x0)*(c.y1-c.y0);
+    const motion = c => all(moves,c.x0,c.y0,c.x1,c.y1);
+    if (everything>0 && (motion(outer)-motion(candidate))/(area(outer)-area(candidate)) >= everything/N*.55) return null;
+    const box=judge(outer,everything===0);
+    return box.sure ? box : null;
+  };
+  if (first.sure) return enclosing(best) ?? first;
+  // The game itself can stand still (open water, a tunnel), and then movement says nothing. What is left is how nearly everybody
+  // places a webcam: right in a corner, 16 to 9, at most a third of the width, with clear edges and a face in it.
+  const placed = search((x0, y0, x1, y1) => (x0 === 0 || x1 === GW) && (y0 === 0 || y1 === GH) && x1 - x0 <= GW * 0.34 && Math.abs((x1 - x0) / (y1 - y0) - 16 / 9) < 0.12);
+  const second = placed && judge(placed, true);
+  return second?.sure ? enclosing(placed) ?? second : first;
 }

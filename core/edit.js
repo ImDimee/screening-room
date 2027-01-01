@@ -30,6 +30,11 @@ export function dropSlivers(before, after, frame, unit = 1) {
   for (const t of after.tracks || []) if (Array.isArray(t.clips)) t.clips = t.clips.filter(c => { const go = small(c) && !was.has(String(c.id)); if (go) gone.add(String(c.id)); return !go; });
   return gone;
 }
+// Exclude the synthetic final hold added for slightly longer sound.
+export function canSplit(clip, at, fps) {
+  const cut = frameAt(at, fps);
+  return clip.f0 < cut && cut < Math.round(clip.end * fps);
+}
 export const snapTime = (t, fps) => Math.round(t * fps) / fps;
 
 // ---------------------------------------------------------------- reading the file
@@ -40,7 +45,7 @@ export const snapTime = (t, fps) => Math.round(t * fps) / fps;
  * start and length (the file may leave them to follow the previous clip or the file's own length; after an edit that
  * would no longer hold).
  */
-function prepare(rawIn, mediaInfo) {
+function prepare(rawIn, mediaInfo, splitting) {
   const raw = clone(rawIn);
   const first = normalizeTimeline(raw, { mediaInfo });
   if (!first.comp) throw new EditError('This timeline cannot be read right now, so it cannot be edited.');
@@ -67,8 +72,9 @@ function prepare(rawIn, mediaInfo) {
   });
   const r = v => (u === 1 ? Math.round(v * 1e6) / 1e6 : Math.round(v * 1000) / 1000);
   for (const { c, clip } of map.values()) {
-    c.start = r(clip.start * u);
-    c.dur = r(clip.dur * u);
+    // Rounding an untouched edge at half a picture can change its frame.
+    c.start = splitting ? clip.start * u : r(clip.start * u);
+    c.dur = splitting ? clip.dur * u : r(clip.dur * u);
     delete c.at; delete c.end; delete c.duration;
     if (c.in == null && c.offset != null) { c.in = c.offset; }
     delete c.offset;
@@ -265,7 +271,7 @@ const list = (items, n = 4) => items.slice(0, n).join(', ') + (items.length > n 
  */
 export function applyEdit(rawIn, op, opts = {}) {
   const mediaInfo = opts.mediaInfo || (() => null);
-  const P = prepare(rawIn, mediaInfo);
+  const P = prepare(rawIn, mediaInfo, op?.type === 'split');
   const { raw, comp, map, u, fps, r } = P;
   const f = frameOf(fps);
   const snap = t => snapTime(t, fps), shown = t => frameAt(t, fps) / fps;       // shown: the beginning of the picture on the screen at that time
@@ -288,6 +294,22 @@ export function applyEdit(rawIn, op, opts = {}) {
     right.id = newIdFor(e.c.id, used);
     cutTail(e.c, e.clip, off, r);
     cutHead(right, e.clip, off, r);
+    right.start = at * u;
+    right.dur = (e.clip.end - at) * u;
+    // Subtracting then adding the cut can flip an exact half-frame tie.
+    const drift = Math.round(e.clip.end * fps) - Math.round((right.start / u + right.dur / u) * fps);
+    if (drift) right.dur += drift * 1e-10 * u;
+    e.c.dur = off;
+    // Keep the continuous in-point for sound. Paused preview and export
+    // sample from the first displayed frame, which can differ by half a frame.
+    const c = e.clip;
+    if (c.type === 'video' && c.speed > 0) {
+      const elapsed = (frameAt(at, fps) - c.f0) / fps;
+      right.in = (c.in + (at - c.start) * c.speed) * u;
+      const shift = (c.pictureShift || 0) + (elapsed - (at - c.start)) * c.speed;
+      if (Math.abs(shift) > 1e-12) right.pictureShift = shift * u;
+      else delete right.pictureShift;
+    }
     insertAfter(e, right);
     return right;
   };
@@ -297,7 +319,7 @@ export function applyEdit(rawIn, op, opts = {}) {
       const at = shown(+op.at);
       if (!isFinite(at)) throw new EditError('No time was given for the cut.');
       const pool = Array.isArray(op.ids) && op.ids.length ? op.ids.map(get) : [...map.values()];
-      const hit = pool.filter(e => at >= e.clip.start + f - EDGE && at <= e.clip.end - f + EDGE);
+      const hit = pool.filter(e => canSplit(e.clip, at, fps));
       if (!hit.length) throw new EditError(`Nothing to cut at ${fmtTime(at)}${Array.isArray(op.ids) && op.ids.length ? '. Move the white line inside the selected piece' : ''}.`);
       const pieces = hit.map(e => ({ e, right: splitClip(e, at) }));
       ids = pieces.flatMap(p => [p.e.c.id, p.right.id]);
@@ -384,9 +406,14 @@ export function applyEdit(rawIn, op, opts = {}) {
       if (!Array.isArray(op.ranges) || !op.ranges.length || op.ranges.length > 500) throw new EditError('Choose between 1 and 500 pieces.');
       const rows = new Map(raw.tracks.map(t => [t, []])), notes = [];
       let offset = 0, total = 0;
+      // Normalization rounds the timeline to the nearest picture. Preserve
+      // a real clip endpoint within the final partial frame.
+      const physicalEnd = [...map.values()].reduce((v,e)=>Math.max(v,e.clip.end),0);
+      const limit = raw.duration ? raw.duration / u : physicalEnd;
+      const exactEnd = Math.min(limit,physicalEnd,comp.duration+f/2);
       for (const range of op.ranges) {
-        if (!Array.isArray(range) || range.length !== 2 || !range.every(isNum) || range[0] < 0 || range[1] > comp.duration + 1e-5) throw new EditError('A piece is outside the video.');
-        const [a, b] = range.map(snap);
+        if (!Array.isArray(range) || range.length !== 2 || !range.every(isNum) || range[0] < 0 || range[1] > comp.duration + 1e-5 && range[1] !== exactEnd) throw new EditError('A piece is outside the video.');
+        const a = snap(range[0]), b = range[1] === exactEnd ? exactEnd : snap(range[1]);
         if (b - a < f - 1e-8) throw new EditError('Each piece needs at least one picture.');
         const links = new Map();
         for (const { c, clip, rt } of map.values()) {
@@ -482,14 +509,15 @@ export function applyEdit(rawIn, op, opts = {}) {
   }
 
   // The video's own length, when the file sets one: it keeps ending where the clips end.
-  if (op.type !== 'ripple' && op.type !== 'extract' && isNum(raw.duration)) {
+  if (op.type !== 'split' && op.type !== 'ripple' && op.type !== 'extract' && isNum(raw.duration)) {
     const after = normalizeTimeline({ ...raw, duration: undefined }, { mediaInfo }).comp;
     const newEnd = after ? Math.max(0, ...after.tracks.flatMap(t => t.clips.map(c => c.end))) : oldEnd;
     const d = raw.duration / u;
     if (Math.abs(d - oldEnd) <= f + 1e-6 || newEnd > d + 1e-6) raw.duration = r(newEnd * u);
   }
 
-  const slivers = dropSlivers(rawIn, raw, f, u);
+  // Both sides of a split already passed the displayed-frame test.
+  const slivers = op.type === 'split' ? new Set() : dropSlivers(rawIn, raw, f, u);
   if (slivers.size) { ids = ids.filter(x => !slivers.has(String(x))); select = Array.isArray(select) ? select.filter(x => !slivers.has(String(x))) : slivers.has(String(select)) ? null : select; }
 
   // Never hand back a timeline with a new kind of error (a piece of a clip whose file is missing has the same one).

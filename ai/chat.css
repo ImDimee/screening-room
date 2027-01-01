@@ -110,3 +110,8 @@
 #ai-chat .ai-same { display: flex; align-items: center; gap: 7px; cursor: pointer; }
 #ai-chat .ai-same input { margin: 0; accent-color: var(--accent, #8492ff); }
 #ai-chat .ai-more pre { max-height: 200px; margin: 6px 0 0; padding: 8px; overflow: auto; font-size: 11px; background: var(--field, #0f1115); border: 1px solid var(--line, #272b35); border-radius: var(--r2, 8px); }
+#ai-chat .ai-plan li, #ai-chat .ai-note { overflow-wrap: anywhere; }
+#ai-chat .ai-card ol.ai-whole { list-style: none; padding: 0; gap: 6px; line-height: 1.35; }
+#ai-chat .ai-whole li:not(:nth-child(2)) > p:only-of-type { display: inline; }
+#ai-chat .ai-whole summary { cursor: pointer; }
+#ai-chat .ai-note { white-space: pre-wrap; max-height: 8em; overflow: auto; }

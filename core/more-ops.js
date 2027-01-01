@@ -75,7 +75,7 @@ export const TRANSITIONS = {
   spin: ['Spin', { type: 'spin' }], blur: ['Blur', { type: 'blur' }], whip: ['Whip', { type: 'whip', from: 'right' }], flash: ['Flash', { type: 'flash' }], black: ['Through black', { type: 'fade' }],
 };
 
-/** The best part of the picture for a box of this shape that leaves the camera corner out. Parts of 1. */
+/** The largest part of the picture for a box of this shape that leaves the camera corner out. Parts of 1. */
 export function gameWindow(face, source, target) {
   const ww = Math.min(1, target / source), hh = Math.min(1, source / target), mid = (from, room, size) => Math.min(Math.max((1 - size) / 2, from), from + room - size);
   const fit = (x, y, w, h) => { const k = Math.min(w / ww, h / hh, 1); return k > 0 ? { x: mid(x, w, ww * k), y: mid(y, h, hh * k), w: ww * k, h: hh * k } : null; };
@@ -231,7 +231,7 @@ export function moreOps(before, op, opts, old) {
         words[i] = value;
         if (timed) {
           const w = clip.words[i];
-          if (Array.isArray(w)) w[1] = value;
+          if (Array.isArray(w)) { w[1] = value; w.length = Math.min(w.length, 3); }
           else for (const key of ['w', 'word', 'text']) if (Object.hasOwn(w, key)) w[key] = value;
         }
       }
@@ -261,15 +261,18 @@ export function moreOps(before, op, opts, old) {
       const given = op.style && typeof op.style === 'object' ? op.style : {}, tall = H > W, size = Math.round(Math.min(W, H) * 0.074);
       const base = { size, fill: '#ffffff', stroke: '#000000', strokeWidth: Math.max(2, Math.round(size * 0.13)), weight: 800, x: Math.round(W / 2), y: Math.round(H * (tall ? 0.62 : 0.86)), maxWidth: Math.round(W * 0.76), ...known(given, { x: PLACE.x, y: PLACE.y }) };
       const row = { id: make('captions'), kind: 'text', name: 'Captions', clips: [] }, ids = [], style = styleFrom({ ...given, ...(given.mode === 'group' ? { mode: 'block' } : {}) }, size);
-      const least = Math.max(0.02, 1 / comp.fps); let lost = 0;
+      // The entire film may be just one 60 fps frame. A caption cannot
+      // borrow time from outside it. Keep the normal minimum otherwise.
+      const least = Math.min(comp.duration, Math.max(0.02, 1 / comp.fps)); let lost = 0;
       for (const it of [...items].sort((a, b) => a.start - b.start)) {
-        if (!it || !num(it.start) || !num(it.end) || typeof it.text !== 'string' || !it.text.trim() || it.end - it.start < least || it.start >= comp.duration) { lost++; continue; }
+        if (!it || !num(it.start) || !num(it.end) || typeof it.text !== 'string' || !it.text.trim() || it.end - it.start < least - 1e-6 || it.start >= comp.duration) { lost++; continue; }
         const last = row.clips[row.clips.length - 1], start = r6(Math.max(0, last ? Math.max(it.start, endOf(last)) : it.start)), end = Math.min(it.end, comp.duration);
-        if (end - start < least) { lost++; continue; }
+        if (end - start < least - 1e-6) { lost++; continue; }
         const clip = { id: make('cap'), type: 'text', start, dur: r6(end - start), text: it.text.slice(0, 5000), ...base, part: 'caption', made: 'words' };
         const words = (Array.isArray(it.words) ? it.words : []).map(w => (Array.isArray(w) ? w : [w?.start ?? w?.t, w?.text ?? w?.w ?? w?.word, w?.end])).filter(w => num(w[0]) && w[1] != null);
         dress(clip, style);
-        if (words.length) clip.words = words.map(w => [r3(w[0] - start), String(w[1]).slice(0, 200), r3((num(w[2]) ? w[2] : w[0] + 0.3) - start)]);
+        if (it.together === true && clip.mode === 'one') clip.mode = 'reveal';
+        if (words.length) clip.words = words.map(w => [r3(w[0] - start), String(w[1]).slice(0, 200), r3((num(w[2]) ? w[2] : w[0] + 0.3) - start), ...(w[3] ? [1] : [])]);
         if (words.length && !clip.mode) clip.mode = 'block';
         if (!words.length) delete clip.mode;
         row.clips.push(clip); ids.push(clip.id);
@@ -336,6 +339,11 @@ export function moreOps(before, op, opts, old) {
       const px = num(op.x) ? Math.max(0, Math.min(1, op.x)) : 0.5, py = num(op.y) ? Math.max(0, Math.min(1, op.y)) : 0.5, side = (p, size) => Math.round(Math.max(-1, Math.min(1, (0.5 - p) * 2)) * size / 2 * (amount - 1));
       const move = v => [[0, v === amount ? 1 : 0], [r3(ramp), v, 'outCubic'], [r3(dur - ramp), v], [r3(dur), v === amount ? 1 : 0, 'inOutCubic']];
       const clip = { id: make('zoom'), type: 'fx', name: 'Zoom', start, dur, zoom: move(amount) }, x = side(px, W), y = side(py, H);
+      if (op.made === 'format') {
+        clip.made='format';
+        for (const t of raw.tracks) if (t.kind==='fx')
+          t.clips=t.clips.filter(c=>!(c.made==='format' && c.zoom));
+      }
       if (x) clip.x = move(x); if (y) clip.y = move(y);
       const main = mainTrack(), i = main ? raw.tracks.indexOf(main) : -1; let row = raw.tracks.find(t => t.kind === 'fx' && t.name === 'Zooms' && free(t, start, start + dur));
       if (!row) { row = { id: make('zooms'), kind: 'fx', name: 'Zooms', clips: [] }; raw.tracks.splice(i + 1, 0, row); }
@@ -400,7 +408,10 @@ export function moreOps(before, op, opts, old) {
         delete clip.enter; delete clip.fadeIn;
         if (prev) { const over = r6(before2.end - s.start); if (over > 1e-3) prev.dur = r6(before2.dur - over); delete prev.exit; delete prev.fadeOut; }       // the earlier one goes first
         if (!t) continue;
-        const d = r6(Math.min(num(op.dur) ? Math.max(0.1, Math.min(3, op.dur)) : 0.5, s.dur / 2, before2 ? before2.dur / 2 : Infinity));
+        // A dissolve extends the previous video. Its already extended length must not set the next overlap.
+        const dissolve = (kind === 'dissolve' || kind === 'fade') && prev?.type === 'video' && s.type === 'video';
+        const cap = dissolve ? s.dur : Math.min(s.dur / 2, before2 ? before2.dur / 2 : Infinity);
+        const d = r6(Math.min(num(op.dur) ? Math.max(0.1, Math.min(3, op.dur)) : 0.5, cap));
         if (kind === 'black') { clip.enter = { ...t[1], dur: r6(d / 2) }; if (prev) prev.exit = { type: 'fade', dur: r6(d / 2) }; continue; }
         clip.enter = { ...t[1], dur: d };
         // The clip before goes on under the new one while there is more of its file, and its sound goes down as the new one comes up.
@@ -480,10 +491,11 @@ export function moreOps(before, op, opts, old) {
       raw.tracks = raw.tracks.map(t => ({ ...t, clips: t.clips.filter(c => !['face', 'bar', 'line'].includes(c.part)) })).filter(t => t.clips.length || !['Face camera', 'White bar', 'Line', 'Words on the bar'].includes(t.name));
       const row = raw.tracks.find(t => t.id === main.id), videos = row.clips.filter(c => c.type === 'video');
       for (const c of videos) { for (const k of ['x', 'y', 'w', 'h', 'crop', 'link']) delete c[k]; }
-      if (mode === 'full') return done('Single picture', [], null);
-      if (mode === 'white-bar' && !op.face) {
+      const strip = mode !== 'white-bar' && num(op.top) && op.top > 0 ? Math.round(H * Math.min(0.2, op.top)) : 0;      // room for one line above everything
+      if (mode === 'full' && !strip) return done('Single picture', [], null);
+      if (mode === 'full' || (mode === 'white-bar' && !op.face)) {
         // No face camera: the bar stands at the top and the one picture fills everything under it.
-        const bar = Math.round(H * 300 / 1920), whole = { start: 0, dur: r6(comp.duration) };
+        const bar = strip || Math.round(H * 300 / 1920), whole = { start: 0, dur: r6(comp.duration) };
         for (const c of videos) { const probe = opts.mediaInfo?.(c.src) || {}, ratio = (probe.width || 16) / (probe.height || 9); Object.assign(c, { x: W / 2, y: (H + bar) / 2, w: W, h: H - bar, fit: 'cover', crop: cropOf(gameWindow(null, ratio, W / (H - bar))) }); }
         let top = raw.tracks.indexOf(row) + 1; while (raw.tracks[top]?.name === 'Zooms') top++;
         raw.tracks.splice(top, 0, { id: make('bars'), kind: 'video', name: 'White bar', clips: [{ id: make('bar'), type: 'shape', part: 'bar', name: 'White bar', ...whole, shape: 'rect', fill: '#ffffff', x: W / 2, y: bar / 2, w: W, h: bar }] });
@@ -496,13 +508,14 @@ export function moreOps(before, op, opts, old) {
         Object.assign(c, { link, x: W / 2, y: (H + seam) / 2, w: W, h: H - seam, fit: 'cover', crop: cropOf(gameWindow(face, ratio, W / (H - seam))) });
         const f = structuredClone(c); for (const k of ['enter', 'exit', 'filter', 'look', 'scale', 'rotate', 'gain', 'fadeIn', 'fadeOut']) if (k !== 'enter' && k !== 'exit') delete f[k];
         delete f.wholeWidth;
-        Object.assign(f, { id: make('face'), part: 'face', name: 'Face camera', audio: false, x: W / 2, y: seam / 2, h: seam, crop: cropOf(face) });
+        Object.assign(f, { id: make('face'), part: 'face', name: 'Face camera', audio: false, x: W / 2, y: (seam + strip) / 2, h: seam - strip, crop: cropOf(face) });
         faces.push(f);
       }
       const i = raw.tracks.indexOf(row); let top = i + 1; while (raw.tracks[top]?.name === 'Zooms') top++;
       const add = [{ id: make('faces'), kind: 'video', name: 'Face camera', clips: faces }], whole = { start: 0, dur: r6(comp.duration) };
       if (mode === 'white-bar') add.push({ id: make('bars'), kind: 'video', name: 'White bar', clips: [{ id: make('bar'), type: 'shape', part: 'bar', name: 'White bar', ...whole, shape: 'rect', fill: '#ffffff', x: W / 2, y: Math.round(H * 720 / 1920), w: W, h: Math.round(H * 224 / 1920) }] });
       if (mode === 'moving-line') add.push({ id: make('lines'), kind: 'video', name: 'Line', clips: [{ id: make('line'), type: 'shape', part: 'line', name: 'Line', ...whole, shape: 'rect', fill: '#ffffff', x: W / 2, y: seam, w: W, h: Math.round(H * 26 / 1920) }] });
+      if (strip) add.push({ id: make('bars'), kind: 'video', name: 'White bar', clips: [{ id: make('bar'), type: 'shape', part: 'bar', name: 'White bar', ...whole, shape: 'rect', fill: '#ffffff', x: W / 2, y: strip / 2, w: W, h: strip }] });
       raw.tracks.splice(top, 0, ...add);
       return done({ stacked: 'Face above, game below', 'white-bar': 'White bar', 'moving-line': 'Moving line' }[mode], [], null);
     }
@@ -514,9 +527,10 @@ export function moreOps(before, op, opts, old) {
       const keys = [...old2.filter(k => k[0] < at - 1e-6), ...steps, ...old2.filter(k => k[0] > at + dur + 1e-6)];
       const cut = (c, f) => { const a = c.start, b = endOf(c), t = [a, ...keys.map(k => k[0]).filter(x => x > a + 1e-6 && x < b - 1e-6), b]; return t.map(x => [r3(x - a), Math.round(f(value(keys, x)) * 10) / 10]); };
       const riders = raw.tracks.flatMap(t => t.clips).filter(c => { if (c.type !== 'text' || c.part === 'bar' || c.part === 'setup') return false; if (c.follow === 'line') return true; const y = lineUnder(raw, c); return c.part === 'caption' && num(c.y) && num(y) && Math.abs(c.y - y) < H * 0.012; });
+      const above = raw.tracks.flatMap(t => t.clips).find(c => c.part === 'bar' && c.type === 'shape'), strip = above && num(above.h) ? above.h : 0;
       for (const c of lines) c.y = cut(c, v => v);
       for (const c of riders) rideLine(raw, c);
-      for (const c of raw.tracks.flatMap(t => t.clips).filter(x => x.link && x.type === 'video')) { if (c.part === 'face') { c.h = cut(c, v => v); c.y = cut(c, v => v / 2); } else { c.h = cut(c, v => H - v); c.y = cut(c, v => (H + v) / 2); } }
+      for (const c of raw.tracks.flatMap(t => t.clips).filter(x => x.link && x.type === 'video')) { if (c.part === 'face') { c.h = cut(c, v => v - strip); c.y = cut(c, v => (v + strip) / 2); } else { c.h = cut(c, v => H - v); c.y = cut(c, v => (H + v) / 2); } }
       return done('Moved the line', [line.id], null);
     }
 

@@ -20,17 +20,17 @@ No clip ready? Press **Try the example video**. Nobody talks in it, so its capti
 
 ![The start page. The button Open a video has a red box around it.](help/pictures/1-open-a-video.png)
 
-### 2. Pick a style
+### 2. Pick a format
 
-Click **Story Time**, **Fight** or **Funny Moment**. Then wait until it says the style is on.
+Click one, like **Story Time**. While it works, write one line that says what the clip is about, or press **No line**. Then wait until it says the format is on.
 
 If it finds your face camera, it puts your face on top. It writes captions from English speech and cuts quiet parts where it can. The first time takes longer, because it loads the speech part (95 MB).
 
-![The three styles. Story Time has a red box around it.](help/pictures/2-pick-a-style.png)
+![The formats. Story Time has a red box around it.](help/pictures/2-pick-a-style.png)
 
 ### 3. Watch it and save it
 
-Press the **Space** key to play it. Check the words and the ending.
+Press the **Space** key to play it. Check the words. The ones it was not sure of are marked under **Captions**.
 
 Then press **Save video** at the top right. Press **Choose a folder and save** and pick a folder. If that doesn't work, press **Save to Downloads** if you see it.
 
@@ -44,7 +44,7 @@ That's it. You made a Short.
 
 Pick what you want to do:
 
-- [Quick and the three styles](help/quick-and-styles.md)
+- [Quick and the formats](help/quick-and-styles.md)
 - [Layout and face camera](help/layout-and-face-camera.md)
 - [Captions](help/captions.md)
 - [Cutting](help/cutting.md)

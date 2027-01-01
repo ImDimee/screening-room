@@ -12,7 +12,7 @@ async function attach(name, path) {
 }
 attach('app', '../app/index.js');
 attach('first', '../view/first-cut.js');
-attach('speech', '../speech/index.js');
-attach('quiet', '../smart/quiet.js');
+parts.speechLoading = attach('speech', '../speech/index.js');
+parts.quietLoading = attach('quiet', '../smart/quiet.js');
 attach('formats', '../smart/formats3.js');
 attach('picks', '../ai/picks.js');

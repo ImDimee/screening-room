@@ -18,7 +18,7 @@ This is an alpha, so things can break. Try these three first:
 | I loaded my saved copy, but see no project | Reload the page (**F5**). |
 | My project is gone | Look under **Deleted projects** on the start page. Use the same browser as last time. If you cleared the browser's data, only your [saved copy](keep-a-copy.md) can bring it back. |
 
-## The styles
+## The formats
 
 | What you see | What to do |
 | --- | --- |
@@ -31,7 +31,7 @@ This is an alpha, so things can break. Try these three first:
 
 | What you see | What to do |
 | --- | --- |
-| Wrong words | Click **Captions**, click the word and type the right one. |
+| Wrong words | Click **Captions**, click the word and type the right one. Words it was not sure of are underlined. |
 | **No words were heard** | It only knows English. Loud game sound also makes it hard. Use **Add caption** and type the words. |
 | It takes very long the first time | It loads 95 MB once. Stay online and keep the page open. |
 
@@ -50,9 +50,10 @@ This is an alpha, so things can break. Try these three first:
 
 | What you see | What to do |
 | --- | --- |
-| **One edit does not fit these clips** or **That answer is incomplete** | Nothing was changed. Ask again for just one thing. |
-| **Copy only the complete answer** | Copy from the first `{` to the last `}` and paste again. |
-| Making it tall does not work | An AI can't do that yet. Press **Make a Short**, or click **Layout** and pick **Face on top**. |
+| **That answer is not complete** | Copy from the first `{` to the last `}` and paste again. |
+| **Nothing changed. Check the edits below.** | Ask again for just one thing. |
+| **Send this correction to the same** AI | Press **Copy correction**, paste it into the same chat and bring back the new answer. |
+| Making it tall does not work | Click **Layout** and pick **Face on top** yourself. |
 
 More: [Ask your own AI](ask-an-ai.md)
 

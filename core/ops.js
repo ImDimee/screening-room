@@ -216,12 +216,25 @@ function own(before, op, opts) {
 export function applyOp(before, op, opts = {}) {
   if (!op || typeof op !== 'object') throw new EditError('Unknown edit.');
   const more = moreOps(before, op, opts, own);
+  // keepRanges stores the end in file units. Only follow content when the
+  // old end matched it (allow for separately rounded start and length).
+  const finish = result => {
+    if ((op.type === 'duplicate' || op.type === 'setSpeed') && before.duration > 0) {
+      const end = raw => {
+        const { comp } = normalizeTimeline(raw, opts);
+        const unit = comp.units === 'frames' ? comp.fps : 1;
+        return Math.max(0, ...comp.tracks.flatMap(t => t.clips.map(c => c.end))) * unit;
+      };
+      if (Math.abs(before.duration - end(before)) <= 1.01e-6) result.raw.duration = end(result.raw);
+    }
+    return result;
+  };
   // Whatever an edit leaves that is shorter than one picture goes away.
   const tidy = r => { const gone = dropSlivers(before, r.raw, 1 / (r.raw.fps || 30)); if (gone.size) { if (/^(add|set[TA]|duplicate)/.test(op.type) && (r.ids || []).length && r.ids.every(x => gone.has(String(x)))) throw new EditError("That would be shorter than one picture. Give it more time."); r.ids = (r.ids || []).filter(x => !gone.has(String(x))); if (Array.isArray(r.select)) r.select = r.select.filter(x => !gone.has(String(x))); } return r; };
-  if (more && !more.again) { tidy(more); dropEmpty(more.raw, before); return more; }
+  if (more && !more.again) { tidy(more); dropEmpty(more.raw, before); return finish(more); }
   if (more?.again) op = more.again;
   const mine = own(before, op, opts);
-  if (mine) return tidy(mine);
+  if (mine) return finish(tidy(mine));
   if (!['split', 'trim', 'move', 'delete', 'ripple', 'extract'].includes(op.type)) throw new EditError('Unknown edit.');
   const res = applyEdit(before, op, opts);
   dropEmpty(res.raw, before);

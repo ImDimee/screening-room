@@ -3,6 +3,7 @@
 // Leave headroom for peaks between samples and for the browser's AAC encoder.
 export const SAMPLE_TOP = 0.82;
 export const RATE = 48000, TARGET = -14, CEILING = 20 * Math.log10(SAMPLE_TOP);
+export const MOST_LIFT = 8, MOST_HELD = 2;
 const BLOCK = RATE / 10;                       // 100 ms
 const K1 = { b: [1.53512485958697, -2.69169618940638, 1.19839281085285], a: [-1.69065929318241, 0.73248077421585] };
 const K2 = { b: [1, -2, 1], a: [-1.99004745483398, 0.99007225036621] };
@@ -55,11 +56,11 @@ export class Loudness {
 }
 
 /**
- * The dB to add for an even loudness. Never more than 15 louder, and the peaks may be held back by 8 dB at most: a sound
- * with hard peaks stays a little quieter than the target instead of being squashed.
+ * The dB to add for an even loudness. Never more than 8 louder, or the hiss of a room comes up with the voice, and the peaks
+ * are held back by 2 dB at most: a quiet recording or one with hard peaks stays a little quieter instead of being squashed.
  */
 export function evenGain({ lufs, peak }, target = TARGET, ceiling = CEILING) {
   if (lufs == null) return 0;
-  const gain = Math.min(15, target - lufs), over = peak + gain - ceiling;
-  return Math.round((over > 8 ? gain - (over - 8) : gain) * 100) / 100;
+  const gain = Math.min(MOST_LIFT, target - lufs), over = peak + gain - ceiling;
+  return Math.round((over > MOST_HELD ? gain - (over - MOST_HELD) : gain) * 100) / 100;
 }

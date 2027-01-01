@@ -1,6 +1,7 @@
 // What was heard once is kept on this PC, so no part of a file is listened to twice. No file names are kept, only a fingerprint of the file.
 import { VERSION } from './list.js';
 
+// c: includes the independent reading without the vocabulary hint.
 const MOST = 200, hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const digest = async b => hex(await crypto.subtle.digest('SHA-256', b));
 
@@ -26,12 +27,14 @@ const here = new Map();                                             // also when
 const good = v => Array.isArray(v?.parts) && v.parts.every(p => Number.isFinite(p.from) && p.to > p.from && Array.isArray(p.words));
 /** The parts of a file that were heard before: [{ from, to, words }], in order. */
 export async function heardOf(mark) {
-  const key = `${VERSION} ${mark}`; if (here.has(key)) return here.get(key);
+  const key = `${VERSION}c ${mark}`; if (here.has(key)) return here.get(key);
   let v = null; try { v = await ask('readonly', s => s.get(key)); } catch { /* nothing kept */ }
+  if (here.has(key)) return here.get(key);
   const parts = good(v) ? v.parts : []; here.set(key, parts); return parts;
 }
 export async function keep(mark, part) {
-  const key = `${VERSION} ${mark}`, parts = [...await heardOf(mark), part].sort((a, b) => a.from - b.from); here.set(key, parts);
+  await heardOf(mark);
+  const key = `${VERSION}c ${mark}`, parts = [...here.get(key), part].sort((a, b) => a.from - b.from); here.set(key, parts);
   try {
     await ask('readwrite', s => s.put({ parts, when: Date.now() }, key));
     const n = await ask('readonly', s => s.count()); if (n <= MOST) return;

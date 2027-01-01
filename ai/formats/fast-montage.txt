@@ -1,5 +1,0 @@
-Name: Fast montage
-About: Several short pieces, one after another
-Layout: none
-
-The video fills the screen and shows several short pieces, one after another.

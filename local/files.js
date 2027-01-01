@@ -1,4 +1,4 @@
-// Where the person's files lie. A video is never copied: the browser keeps a pointer to it (a file handle), its name, size and
+// Where the person's files lie. A video is not copied here (short ones are, in own-copy.js): the browser keeps a pointer to it (a file handle), its name, size and
 // date. Without a pointer the file is asked for again by name. Only small pictures and sounds are kept themselves.
 
 const SMALL = 20 * 1024 * 1024;
@@ -17,6 +17,13 @@ async function fromHandle(handle) {
   return file;
 }
 
+/** A file this browser keeps itself, with its pointer, so it is there again after a reload. */
+export async function keepHandle(handle, type) {
+  const raw = await handle.getFile(), file = raw.type ? raw : new File([raw], raw.name, { type, lastModified: raw.lastModified });
+  handles.set(file, handle);
+  return file;
+}
+
 export function pickWithInput(kinds, many) {
   return new Promise(resolve => {
     const input = document.createElement('input');
@@ -29,11 +36,12 @@ export function pickWithInput(kinds, many) {
 }
 
 /** The browser's own window for choosing files. Gives back a list of files, empty when nothing was chosen. */
-export async function pickFiles(kinds = ['video'], many = false) {
+export async function pickFiles(kinds = ['video'], many = false, keepUnavailable = false) {
   if (canPoint()) {
     try {
       const accept = Object.assign({}, ...kinds.map(k => ENDINGS[k]));
       const got = await globalThis.showOpenFilePicker({ multiple: many, types: [{ description: 'Files for the video', accept }] });
+      if (keepUnavailable) return Promise.all(got.map(h => fromHandle(h).catch(() => ({ name: h.name, unavailable: true }))));
       return await Promise.all(got.map(fromHandle));
     } catch (e) {
       if (e?.name === 'AbortError') return [];
@@ -54,9 +62,31 @@ export function droppedFiles(event) {
   })).then(list => list.filter(Boolean));
 }
 
+const FULL_MARK_BYTES = 64 * 1024 * 1024;
+const marks = new WeakMap();                           // File -> its mark, once it was worked out
+export const isMark = m => typeof m === 'string' && /^[0-9a-f]{64}$/.test(m);
+/** A short mark of what is in a file: tells two recordings apart whose name, size and date are equal. Up to 64 MB all of it is read, above that
+ * 64 places from start to end (4 MB), so a recording of many gigabytes still opens at once. */
+export async function markOf(file) {
+  if (marks.has(file)) return marks.get(file);
+  let mark = null;
+  try {
+    const n = 65536, places = 64;
+    const parts = file.size <= FULL_MARK_BYTES ? [file] : Array.from({ length: places }, (_, i) => { const at = Math.floor((file.size - n) * i / (places - 1)); return file.slice(at, at + n); });
+    const sum = await crypto.subtle.digest('SHA-256', await new Blob(parts).arrayBuffer());
+    mark = [...new Uint8Array(sum)].map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch { return null; }                             // no mark only means that a doubtful file is asked about
+  marks.set(file, mark);
+  return mark;
+}
+
+// Only a mark covering every byte can be shared across different local imports.
+export const fullMarkOf = file => file.size <= FULL_MARK_BYTES ? markOf(file) : null;
+
 /** What the browser remembers about a file. Never the video itself. */
 export function toKeep({ file, probe, kind }) {
   const record = { probe, name: file.name, size: file.size, date: file.lastModified, kind };
+  if (marks.has(file)) record.mark = marks.get(file);
   const handle = handles.get(file);
   if (handle) record.handle = handle;
   if (kind !== 'video' && file.size <= (handle ? 1e6 : SMALL)) record.small = file;
@@ -74,6 +104,15 @@ const about = f => `"${f.name}" from ${new Date(f.lastModified ?? f.date).toLoca
 
 /** The file behind a record, when it can be read without asking. `builtIn()` gives the page's own example. */
 export async function fileOf(record, builtIn) {
+  if (record.recovery?.handle && record.recovery.size===record.size) {
+    try {
+      const r=record.recovery;
+      if(await r.handle.queryPermission({mode:'read'})==='granted'){
+        const f=await fromHandle(r.handle);
+        if(same(f,r) && f.lastModified===r.date && record.mark && await markOf(f)===record.mark)return f;
+      }
+    }catch{} // The retained original or manual relink remains available.
+  }
   if (record.small) return record.small;
   if (record.builtIn) return builtIn();
   if (!record.handle) return null;
@@ -84,10 +123,43 @@ export async function fileOf(record, builtIn) {
   } catch { return null; }
 }
 
-/** One press on "Open my files again". `lost`: [[src, record], …]. Gives back { found: Map(src -> file), say }. */
-export async function askAgain(lost) {
+const lengthOf = async (file, read) => { try { const i = await read?.(file); return i?.duration > 0 ? i : null; } catch { return null; } };
+/** False only when both are known and differ. */
+const mayBe = (a, b) => !(a && b?.duration > 0) || (Math.abs(a.duration - b.duration) < 0.005 && (a.width || 0) === (b.width || 0) && (a.height || 0) === (b.height || 0));
+/**
+ * Which chosen file belongs to a record. The mark decides. Projects made before there were marks: a file is taken without a question only
+ * when nothing else fits, its length and picture size included; otherwise the person says which one it is, or it stays missing. Never the first of several.
+ */
+async function fitting(files, record, records, read) {
+  let alike = files.filter(f => same(f, record));
+  if (!alike.length) return { fits: false };
+  const marked = await Promise.all(alike.map(markOf));
+  if (record.mark && marked.every(Boolean)) {
+    const at = marked.indexOf(record.mark);
+    return { fits: true, hit: at < 0 ? null : alike[at] };
+  }
+  let twins = records.filter(r => r.name === record.name && r.size === record.size && Math.abs(r.date - record.date) < 2500);
+  const seen = await Promise.all(alike.map(f => record.kind === 'image' ? null : lengthOf(f, read))), can = seen.map(s => mayBe(s, record.probe));
+  if (!can.includes(true)) {                               // another length or picture size. Browsers can measure one file a little differently, so the only candidate is asked about
+    const yes = alike.length === 1 && twins.length === 1 && confirm(`Is this the same recording?\n\nThis project was made with ${about(record)}, ${record.probe.duration.toFixed(1)} seconds long.\nThe file you chose has the same name, size and date, but is ${seen[0].duration.toFixed(1)} seconds long.`);
+    return { fits: true, hit: yes ? alike[0] : null };
+  }
+  const mark = marked.filter((_, i) => can[i]), first = seen[can.indexOf(true)];
+  alike = alike.filter((_, i) => can[i]);
+  const oneFile = alike.length === 1 || (mark.every(Boolean) && new Set(mark).size === 1);
+  if (oneFile) twins = twins.filter(r => r === record || mayBe(first, r.probe));
+  if (oneFile && twins.length === 1) return { fits: true, hit: alike[0] };
+  if (!oneFile) return { fits: true, unclear: true };
+  const long = record.probe?.duration ? ` It is ${record.probe.duration.toFixed(1)} seconds long.` : '';
+  const yes = confirm(`Is this the right recording?\n\nThis project uses ${twins.length} recordings called "${record.name}" with the same size and date.\nThis question is about number ${twins.indexOf(record) + 1} of ${twins.length}.${long}\n\nYou chose ${about(alike[0])}.\nPress OK to use it for number ${twins.indexOf(record) + 1}. Press Cancel to leave it missing.`);
+  return { fits: true, hit: yes ? alike[0] : null, unclear: !yes };
+}
+
+/** One press on "Open my files again".`lost`: [[src, record], …]. Gives back { found: Map(src -> file), say }. */
+export async function askAgain(lost, project = [], read) {      // `project`: the records of all its files, also those found before: a twin found earlier still counts
+  const records = [...new Set([...project, ...lost.map(l => l[1])])];
   const found = new Map(), left = [], asked = new Set();
-  let changed = '', denied = false;
+  let changed = '', twins = '', denied = false;
   for (const [src, record] of lost) {
     let file = null;
     if (record.handle) {
@@ -106,17 +178,19 @@ export async function askAgain(lost) {
     let files = [];
     try { files = await pickFiles(kinds, true); } catch {}
     for (const [src, record] of left) {
-      let hit = files.find(f => same(f, record));
-      if (!hit) {                                              // renamed, moved or copied: the person says so for this one file, or it stays missing
+      const { hit: sure, unclear, fits } = await fitting(files, record, records, read);
+      let hit = sure;
+      if (unclear) twins ||= record.name;
+      if (!hit && !fits) {                                             // renamed, moved or copied: the person says so for this one file, or it stays missing
         const maybe = files.filter(f => f.size === record.size && !asked.has(f) && !left.some(([, r]) => same(f, r)));
         const one = maybe.find(f => f.name === record.name) || (maybe.length === 1 ? maybe[0] : null);
         if (one && confirm(`Is this the same recording?\n\nThis project was made with ${about(record)}.\nYou chose ${about(one)}.\nBoth are equally large.`)) { hit = one; asked.add(one); }
       }
       if (hit) found.set(src, hit);
-      else if (files.length) changed ||= record.name;
+      else if (files.length && !unclear) changed ||= record.name;
     }
   }
-  return { found, denied, say: denied ? 'File access was denied. Press “Open my files again” to ask again.' : changed ? `That is not the same file as "${changed}". Choose the one this project was made with.` : null };
+  return { found, denied, say: denied ? 'File access was denied. Press “Open my files again” to ask again.' : twins ? `More than one recording fits "${twins}". Press “Open my files again” and choose only one of them at a time.` : changed ? `That is not the same file as "${changed}". Choose the one this project was made with.` : null };
 }
 export const pointerOf = file => handles.get(file) || null;
 

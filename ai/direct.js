@@ -1,8 +1,10 @@
 import {h} from '../view/ui.js'
 import {FORMATS} from '../smart/formats3.js'
-import {material,wordList,review,formatPlan} from './exchange.js'
+import {soundOnTimeline} from '../smart/timeline-sound.js'
+import {material,wordList,review,formatPlan,ticket} from './exchange.js'
+import {makeReady} from './ready.js'
+import {wholeRequest,planWhole} from './whole.js'
 const ports=[4791,47915,47916]
-const grants=new Set()
 async function send(body,endpoint){
   const r=await fetch(endpoint,{method:'POST',mode:'cors',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(4500)})
@@ -26,43 +28,67 @@ export async function pair(code,select=()=>{}){
   throw Error()
 }
 export function direct({editor,controls,leave,status,preview,stop}){
-  let endpoint,token=null,generation=0,timer,listed,last
-  const words=h('input',{type:'checkbox',checked:!!editor.id&&grants.has(editor.id)})
-  words.onchange=()=>{if(editor.id){if(words.checked)grants.add(editor.id);else grants.delete(editor.id)}}
+  let endpoint,token=null,generation=0,timer,listed,last,first=null      // first: the whole edit that is asked for
+  const words=h('input',{type:'checkbox',checked:true})
   const code=h('input',{class:'ai-input',placeholder:'Pairing code',autocomplete:'off',maxlength:12,'aria-label':'Claude pairing code'})
   const explain=h('p',{role:'status'})
   const connect=h('button',{type:'button',class:'ai-maker'},'Pair')
   const block=h('details',{class:'ai-more'},h('summary',null,'Connect Claude'),
-    h('p',null,'Claude Desktop, age 18+. Open the extension file and confirm in Claude. Stop if you see a security warning.'),
-    h('a',{href:'./connect/screening-room.mcpb',download:'screening-room.mcpb',class:'ai-maker'},'Get Claude extension'),
-    h('p',null,'Ask Claude to pair the editor. Enter its code here within two minutes. Your browser may ask for local network access. Pairing shares clip numbers and times. You review edits here.'),
-    h('label',null,words,' Let it read the words'),h('p',null,'This sends timed speech captions to the AI company on request. Times may be approximate. For this project until you close this page.'),
+    h('p',null,'For the Claude app on your computer, age 18+. Do this once: get the file, open it and press Install in Claude.'),
+    h('a',{href:'./connect/screening-room.mcpb',download:'screening-room.mcpb',class:'ai-maker'},'Get the file for Claude'),
+    h('p',null,'Then say this to Claude: "Connect my editor and make the first edit." Type the code it gives you here. Your browser may ask for local network access. You look at every edit here before it counts.'),
+    h('label',null,words,' Claude may read the words of this video'),h('p',null,'It needs them to choose what stays. It does not see the picture. Until you close this page.'),
     code,connect,explain)
   // Shown only for a try (?connect=1) until it has worked with a real account.
   if(new URLSearchParams(location.search).has('connect'))controls.append(block)
   function close(){
     generation++;clearTimeout(timer)
     if(token)send({action:'leave',token},endpoint).catch(()=>{})
-    token=null;listed=null;last=null;connect.disabled=false;connect.textContent='Pair';code.hidden=false;status('Not connected')
+    first?.control.abort();first=null;token=null;listed=null;last=null;connect.disabled=false;connect.textContent='Pair';code.hidden=false;status('Not connected')
   }
   leave.push(close)
   const off=editor.on?.('change',()=>{last=null})
   if(typeof off==='function')leave.push(off)
+  // The whole first edit. Listening takes longer than a question may wait, so Claude is told to ask again.
+  async function firstEdit(job,m){
+    if(!words.checked)throw Object.assign(Error('The person has not allowed the words. Ask them to tick "Claude may read the words of this video".'),{tell:true})
+    if(job.name==='first_edit_request'){
+      if(first&&first.stamp!==m.stamp){first.control.abort();first=null}
+      if(!first){
+        const mine=first={stamp:m.stamp,control:new AbortController(),share:0}
+        mine.work=makeReady(editor,{signal:mine.control.signal,onProgress:f=>{mine.share=f;if(first===mine)status('Listening for Claude '+Math.floor(f*100)+'%')}})
+          .then(r=>{mine.ready=r;if(first===mine)status('Claude connected')},e=>{mine.fault=e.message})
+      }
+      await Promise.race([first?.work,new Promise(y=>setTimeout(y,3000))])
+      if(!first||first.fault){const say=first?.fault||'Stopped.';first=null;throw Object.assign(Error(say),{tell:true})}
+      if(!first.ready)return {wait:'The editor is still listening to the video ('+Math.floor(first.share*100)+' percent). Call first_edit_request again in about 15 seconds.'}
+      const {ready}=first
+      if(!ready.m.words.length)throw Object.assign(Error('No speech was heard'+(ready.fault?': '+ready.fault:'.')+' Use pick_format or make_edits.'),{tell:true})
+      first.request??=wholeRequest(ready.m,'',ticket(),ready.phrases)
+      return {request:first.request.text,then:'Call first_edit with that JSON object as "edit".'}
+    }
+    if(!first?.request||first.stamp!==m.stamp)throw Object.assign(Error('Call first_edit_request first.'),{tell:true})
+    const {ready,request}=first
+    try{return {from:ready.m,plan:planWhole(editor,ready.m,request,JSON.stringify(job.input.edit),await ready.face(),ready.sound)}}
+    catch(e){throw Object.assign(Error(e.message+' Correct it and call first_edit again.'),{tell:true})}
+  }
   async function handle(job,gen){
-    const m=material(editor)
+    let m=material(editor)
+    if(job.name==='first_edit_request')return firstEdit(job,m)
     if(job.name==='list_clips'){
       listed=m.stamp
       return {listed:true,clips:m.clips}
     }
-    if(!listed||listed!==m.stamp)throw Error('changed')
+    if(job.name!=='first_edit'&&(!listed||listed!==m.stamp))throw Error('changed')
     if(job.name==='list_words'&&words.checked)return {words:wordList(m)}
     listed=null
     let plan
-    if(job.name==='make_edits')plan=await review(editor,m,job.input.changes)
+    if(job.name==='first_edit'){const r=await firstEdit(job,m);m=r.from;plan=r.plan}
+    else if(job.name==='make_edits')plan=await review(editor,m,job.input.changes)
     else if(job.name==='pick_format'){
       const f=FORMATS.find(f=>f.id===job.input.format)
       if(!f||!words.checked&&(job.input.picks.keep?.length||job.input.picks.captionFixes?.length))throw Error()
-      plan=formatPlan(editor,m,f,job.input.picks)
+      plan=formatPlan(editor,m,f,job.input.picks,null,await soundOnTimeline(editor).catch(()=>null))
     }else if(job.name==='undo_edit'&&last===m.stamp)plan={undo:true,lines:['Undo the last AI edit']}
     else throw Error()
     if(gen!==generation||m.stamp!==material(editor).stamp)throw Error('changed')
@@ -78,7 +104,7 @@ export function direct({editor,controls,leave,status,preview,stop}){
       if(job.key){
         let next
         try{next={reply:job.key,value:await handle(job,gen)}}
-        catch(e){next={reply:job.key,failed:true,value:e.message==='changed'?'Project changed. List clips again.':'Check word access, clip numbers and edits. No edits applied.'}}
+        catch(e){next={reply:job.key,failed:true,value:e.tell?e.message:e.message==='changed'?'Project changed. List clips again.':'Check word access, clip numbers and edits. No edits applied.'}}
         return poll(gen,next)
       }
       timer=setTimeout(()=>poll(gen),650)
@@ -93,7 +119,7 @@ export function direct({editor,controls,leave,status,preview,stop}){
       const session=await pair(code.value.trim().toLowerCase(),url=>{matched=url})
       if(gen!==generation)return
       endpoint=matched;token=session;code.hidden=true;connect.disabled=false;connect.textContent='Disconnect';status('Claude connected')
-      explain.textContent='Ask Claude to list the clips first. Refresh its tools if needed.'
+      explain.textContent='Connected. Tell Claude what you want, or let it go on with the first edit.'
       poll(gen)
     }catch{if(gen===generation){close();explain.textContent='Could not pair. Check Claude Desktop and ask for a fresh code.'}}
     finally{code.value=''}

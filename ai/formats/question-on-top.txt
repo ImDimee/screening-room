@@ -1,5 +1,0 @@
-Name: Question on top
-About: One question at the top of the screen
-Layout: none
-
-The video fills the screen and one question stands at the top of it in white text.

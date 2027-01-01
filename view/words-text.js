@@ -1,6 +1,7 @@
 // The words of the captions as one text to read. A click on a word goes to that moment and opens it; what is typed there takes
 // its place, and the word keeps its time.
 import { h, shortTime, toast } from './ui.js';
+import { namesLike } from '../speech/names.js';
 
 const PAUSE = 0.8, LONG = 40, STEP = 1200;            // a new paragraph after this pause or this many words; how many words are shown at once
 const shown = new Map();                               // project: how many words it shows
@@ -15,7 +16,7 @@ export function paragraphs(captions, raw) {
   const out = []; let end = -Infinity;
   for (const c of [...captions].sort((a, b) => a.start - b.start)) {
     const r = raw(c.id) || {}, timed = Array.isArray(r.words) && r.words.length ? r.words : null, text = String(r.text ?? c.text ?? '').split(/\s+/).filter(Boolean), dur = Math.max(0.01, c.end - c.start);
-    const words = timed ? timed.map((w, i) => ({ id: c.id, word: i, text: wordText(w), start: c.start + (Number(Array.isArray(w) ? w[0] : w.t ?? w.start) || 0) })) : text.map((w, i) => ({ id: c.id, word: i, text: w, start: c.start + dur * i / text.length }));
+    const words = timed ? timed.map((w, i) => ({ id: c.id, word: i, text: wordText(w), start: c.start + (Number(Array.isArray(w) ? w[0] : w.t ?? w.start) || 0), ...(Array.isArray(w) && w[3] ? { check: true } : {}) })) : text.map((w, i) => ({ id: c.id, word: i, text: w, start: c.start + dur * i / text.length }));
     if (!words.length) continue;
     if (!out.length || c.start - end > PAUSE || out[out.length - 1].words.length >= LONG) out.push({ start: c.start, words: [] });
     out[out.length - 1].words.push(...words); end = c.end;
@@ -28,7 +29,11 @@ export function wordsText(ctx, captions, again) {
   const id = ctx.editor.id, all = paragraphs(captions, ctx.raw), total = all.reduce((n, p) => n + p.words.length, 0), most = shown.get(id) || STEP, flat = [], el = h('div', { class: 'cap-text' });
   let lit = null, active = null, restructuring = false, dismissOffer = () => {};
   const controls = h('span', { class: 'cap-timing', role: 'group', 'aria-label': 'Edit word' });
-  const button = w => (w.el = h('button', { class: 'cap-word', type: 'button', onclick: () => open(w) }, w.text));
+  const button = w => (w.el = h('button', { class: `cap-word${w.check ? ' check' : ''}`, type: 'button', ...(w.check ? { title: 'Not sure about this word' } : {}), onclick: () => open(w) }, w.text));
+  // Words the listening was not sure about. Nothing is changed by itself: a press goes to the first one.
+  const checks = h('button', { class: 'btn wide cap-checks', type: 'button', onclick: () => { const w = flat.find(x => x.check); if (w) open(w); } });
+  const countChecks = () => { const n = flat.filter(w => w.check).length; checks.hidden = !n; checks.textContent = n === 1 ? 'Check 1 marked word' : `Check ${n} marked words`; };
+  const sure = w => { if (!w.check) return; w.check = false; w.el.classList.remove('check'); w.el.removeAttribute('title'); countChecks(); };
   async function open(w) {
     if (restructuring) return;
     if (active?.word === w) { active.focus(); return; }
@@ -204,7 +209,7 @@ export function wordsText(ctx, captions, again) {
       }
       if (!line) dismiss();
       if (ok && rebuild && el.isConnected) { finish(); again(); return true; }
-      if (ok) expected = identity();
+      if (ok) { expected = identity(); sure(w); }
       if (!done && field.value.trim() !== w.text) preview();
       return ok;
     };
@@ -262,7 +267,15 @@ export function wordsText(ctx, captions, again) {
       const word = w.el.isConnected ? w.el : side?.querySelectorAll('.cap-word')[flat.indexOf(w)];
       if (word?.textContent === w.text) word.animate([{ backgroundColor: 'var(--accent-soft)' }, { backgroundColor: 'color-mix(in srgb, var(--accent) 35%, var(--panel))' }, {}], 480);
     } }, 'Done');
-    controls.replaceChildren(field, accept, control('Earlier', -1), control('Later', 1), time);
+    const right = async () => {
+      if (saving || done) return;
+      const ok = await ctx.edit(() => identity() === expected && !ctx.replacingWords?.() ? { type: 'setWord', id: w.id, word: w.word, text: w.text } : null, { keep: true });
+      if (!ok || done) return;
+      expected = identity(); sure(w); close(false);
+    };
+    const use = name => { const p = parts(w.text); field.value = (p ? p[1] : '') + name + (p ? p[3] : ''); preview(); close(true); };
+    const help = w.check ? [h('button', { type: 'button', class: 'btn', onclick: right }, 'It is right'), ...namesLike(w.text).map(n => h('button', { type: 'button', class: 'btn', onclick: () => use(n) }, n))] : [];
+    controls.replaceChildren(field, accept, ...help, control('Earlier', -1), control('Later', 1), time);
     controls.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); } };
     active = { word: w, finish, commit, focus: () => field.focus(), refresh: () => {
       if (field.value.trim() !== w.text) { draft = null; preview(); }
@@ -323,6 +336,6 @@ export function wordsText(ctx, captions, again) {
     const w = flat[a - 1] && t - flat[a - 1].start < 2 ? flat[a - 1] : null; if (w === lit && (!w || w.el.classList.contains('now'))) return;
     lit?.el.classList.remove('now'); lit = w; w?.el.classList.add('now');
   };
-  now(ctx.editor.time());
-  return { el: h('div', { class: 'cap-transcript' }, el), now, destroy: () => { if (active) dismissOffer(); active?.finish(false); } };
+  now(ctx.editor.time()); countChecks();
+  return { el: h('div', { class: 'cap-transcript' }, checks, el), now, destroy: () => { if (active) dismissOffer(); active?.finish(false); } };
 }

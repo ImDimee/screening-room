@@ -29,7 +29,7 @@ The editor looks for your face camera. It can be wrong, so check the box.
 
 No camera in your video? Pick **Single picture** under **All layouts**. If the box opens over the whole page, press **There is no camera in it**.
 
-You can also do this before you pick a style. Press **Set my camera position** under the three styles.
+You can also do this before you pick a format. Press **Set my camera position** under the formats.
 
 ![The box is around the face camera. This is my face has a red box.](pictures/face-box.png)
 

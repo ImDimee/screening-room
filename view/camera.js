@@ -119,7 +119,7 @@ export function layoutPanel(ctx, el) {
   const first = () => {
     leave(); const on = nowOn(), grid = h('div', { class: 'cap-places lay-grid', role: 'group', 'aria-label': 'Layout' });
     const fill = (own, box) => put(grid, LAYOUTS.map(([id, name, about]) => h('button', { class: `cap-choice${on === id ? ' on' : ''}`, type: 'button', title: about, 'aria-pressed': String(on === id), onclick: () => choose(id, name) }, layoutPicture(id, own, box), h('span', null, name))));
-    put(el, h('div', { class: 'cap' }, h('section', { class: 'cap-block' }, h('h3', null, ctx.size().width >= ctx.size().height ? 'Make a Short' : 'How should it look on a phone?'), h('p', { class: 'quiet' }, 'The length stays the same. Sides may be cut off. Switching layouts replaces the camera, bar and line.'), grid, width.el), line())); fill(null, null);
+    put(el, h('div', { class: 'cap' }, h('section', { class: 'cap-block' }, h('h3', null, ctx.size().width >= ctx.size().height ? 'Make a Short' : 'How should it look on a phone?'), ctx.editor.parts?.first?.openFirst && ctx.editor.parts.formats ? h('button', { class: 'btn main wide', type: 'button', onclick: () => ctx.editor.parts.first.openFirst(ctx) }, 'Do it all in one press') : null, h('p', { class: 'quiet' }, 'The button above also cuts the pauses and writes the captions. The pictures below change only the layout. The length stays the same, and sides may be cut off.'), grid, width.el), line())); fill(null, null);
     if (ctx.editor.mainClips().length) stop = look(ctx, found => { if (!gone && grid.isConnected) fill(found.picture, found.box); });
   };
   const choose = async (id, name) => {

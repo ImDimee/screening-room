@@ -4,7 +4,7 @@ New here? Start with [your first Short in 3 steps](../README.md#your-first-short
 
 **Make your Short**
 
-- [Quick and the three styles](quick-and-styles.md)
+- [Quick and the formats](quick-and-styles.md)
 - [Layout and face camera](layout-and-face-camera.md)
 - [Captions](captions.md)
 - [Cutting](cutting.md)

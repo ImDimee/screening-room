@@ -102,6 +102,8 @@ export function slide(el, x) {
 }
 
 let toastEl = null, toastTimer = 0;
+/** Takes the short message away, when what it says is over. */
+export function hideToast() { clearTimeout(toastTimer); if (toastEl) toastEl.className = 'toast'; }
 /** A short message; `act`: { label, run } puts a button into it. */
 export function toast(message, bad = false, act = null) {
   if (!toastEl) { toastEl = h('div', { class: 'toast', role: 'status' }); document.body.append(toastEl); }

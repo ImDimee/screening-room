@@ -31,10 +31,6 @@
   },
   "sound": {
     "targetLufs": -14,
-    "peakDb": -1,
-    "musicBelow": 12,
-    "effectBelow": 8
-  },
-  "lengthMin": 24,
-  "lengthLimit": 30
+    "peakDb": -1
+  }
 }

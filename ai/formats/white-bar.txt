@@ -1,5 +1,0 @@
-Name: White bar
-About: Face on top, game below, one line between them
-Layout: white-bar
-
-The face camera is at the top, the game is below it, and a white bar with one line of text lies between the two.

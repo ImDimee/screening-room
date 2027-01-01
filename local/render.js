@@ -135,6 +135,7 @@ export async function renderLocal({ raw, media, fps, scale = 1, even = false, on
   if (!comp || wrong) throw new Error(wrong ? wrong.msg : 'The project cannot be read.');
   const gone = comp.tracks.filter(t => !t.hidden).flatMap(t => t.clips).find(c => c.src && !c.hidden && ['video', 'image', 'audio'].includes(c.type) && !(media[c.src]?.exists && (media[c.src].file || media[c.src].url)));
   if (gone) throw new Error(`The file "${String(gone.src).split(/[\\/]/).pop()}" is not here any more. Press Open my files again and choose the original file. No button? Check your project backup.`);
+  globalThis.dispatchEvent?.(new Event('saving-video'));
   fps = fps || comp.fps;
   const canvas = document.createElement('canvas'), shown = new Map(), open = new Map(), res = new Resources(media);
   const renderer = new Renderer(canvas, { video: c => shown.get(c.id) || null, image: s => res.image(s), module: () => null, shader: () => null });

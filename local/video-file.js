@@ -118,7 +118,7 @@ function track(d, trak, movieScale) {
   const out = { kind, n, size, pos, pts, key, simple, end: Math.min(end, stop + tail), length };
   if (kind === 'sound') return Object.assign(out, soundCodec(d, entry, entry.type));
   const tkhd = box(d, trak, 'tkhd'), m = tkhd.at + (d.getUint8(tkhd.at) ? 52 : 40);
-  out.turn = ((Math.round(Math.atan2(d.getInt32(m + 4), d.getInt32(m)) / (Math.PI / 2)) * 90) + 360) % 360;
+  Object.assign(out, orientation(d, m));
   out.width = d.getUint16(entry.at + 24); out.height = d.getUint16(entry.at + 26);
   return Object.assign(out, videoCodec(d, entry, entry.type) || {});
 }
@@ -178,7 +178,7 @@ async function readPieces(file) {
         }
         const m = tkhd.at + (v1 ? 52 : 40), codec = videoCodec(d, kinds[0], kinds[0].type);
         if (!scale || !codec?.codec) return null;
-        out = { kind: 'video', simple: true, turn: ((Math.round(Math.atan2(d.getInt32(m + 4), d.getInt32(m)) / (Math.PI / 2)) * 90) + 360) % 360, width: d.getUint16(kinds[0].at + 24), height: d.getUint16(kinds[0].at + 26), ...codec };
+        out = { kind: 'video', simple: true, ...orientation(d, m), width: d.getUint16(kinds[0].at + 24), height: d.getUint16(kinds[0].at + 26), ...codec };
       }
       if (!out) return null;
       for (const x of boxes(d, more.at, more.end)) if (x.type === 'trex' && d.getUint32(x.at + 4) === id) usual = { dur: d.getUint32(x.at + 12), size: d.getUint32(x.at + 16), flags: d.getUint32(x.at + 20) };
@@ -352,13 +352,13 @@ export async function openPictures({ file, url, probe }) {
         inner.close(); inner = new PlayerPictures(url, probe?.fps, probe?.duration); canvas = drawn = null;
         f = await inner.at(time);
       }
-      if (!t?.turn || inner instanceof PlayerPictures) return f;
+      if ((!t?.turn && !t?.reflect) || inner instanceof PlayerPictures) return f;
       if (drawn === f) return canvas;
       const side = t.turn % 180 !== 0;                                 // filmed with the phone turned
       canvas ||= document.createElement('canvas');
       canvas.width = side ? f.height : f.width; canvas.height = side ? f.width : f.height;
       const c = canvas.getContext('2d');
-      c.translate(canvas.width / 2, canvas.height / 2); c.rotate(t.turn * Math.PI / 180); c.drawImage(f, -f.width / 2, -f.height / 2, f.width, f.height);
+      c.translate(canvas.width / 2, canvas.height / 2); c.rotate(t.turn * Math.PI / 180); if (t.reflect) c.scale(1, -1); c.drawImage(f, -f.width / 2, -f.height / 2, f.width, f.height);
       drawn = f;
       return canvas;
     },
@@ -537,4 +537,11 @@ export async function readInfo(file) {
   } finally { v.onerror = null; v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }
   try { info.hasAudio = !info.hasVideo || (await whole(file)).length > 0; } catch {}
   return info;
+}
+
+// Track matrices can reflect as well as rotate. The first column gives the local x axis.
+// A negative determinant reverses the local y axis. Native video already applies both.
+function orientation(d, m) {
+  const a = d.getInt32(m), b = d.getInt32(m+4), c = d.getInt32(m+12), e = d.getInt32(m+16);
+  return { turn: (Math.round(Math.atan2(b, a) * 2 / Math.PI) * 90 + 360) % 360, reflect: a*e < b*c };
 }
